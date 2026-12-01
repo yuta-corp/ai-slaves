@@ -5,6 +5,10 @@ const baseURL = `http://localhost:${port}`
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // The dev server compiles routes on demand: parallel workers abort
+  // navigations while the cache is cold.
+  workers: 1,
+  timeout: 60_000,
   use: {
     baseURL,
   },

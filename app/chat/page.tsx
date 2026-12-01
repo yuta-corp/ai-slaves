@@ -30,19 +30,13 @@ import {
   type Thread,
   type Turn,
 } from "@/components/chat-03/conversation"
-import { ClaudeLogo, OpenAILogo } from "@/components/chat-03/logos"
+import { NvidiaLogo } from "@/components/brand/nvidia-logo"
+import { NIM_MODELS } from "@/lib/nim-models"
 import data from "./data.json" with { type: "json" }
 
-const { models, replies } = data
+const { replies } = data
 const seed = data.threads as Thread[]
 
-const logos = { openai: OpenAILogo, anthropic: ClaudeLogo }
-const Logo = ({ vendor, ...props }: { vendor: string; className?: string }) => {
-  const Icon = logos[vendor as keyof typeof logos]
-  return <Icon {...props} />
-}
-
-const thinkDelay = 900
 const tokenDelay = 40
 
 export default function Chat03() {
@@ -50,14 +44,17 @@ export default function Chat03() {
   const [activeId, setActiveId] = useState<string | null>("heat-pump")
   const [draft, setDraft] = useState("")
   const [attachment, setAttachment] = useState<Attachment | null>(null)
-  const [model, setModel] = useState(models[0].name)
+  const [model, setModel] = useState(NIM_MODELS[0].id)
   const [search, setSearch] = useState(false)
   const [replyIndex, setReplyIndex] = useState(0)
+  const [conversationId, setConversationId] = useState<string | null>(null)
   const timer = useRef<number | null>(null)
 
   const thread = threads.find((t) => t.id === activeId) ?? null
   const streaming = thread?.turns.some((t) => t.streaming) ?? false
-  const altModel = models.find((m) => m.name !== model)?.name ?? model
+  const altModel = NIM_MODELS.find((m) => m.id !== model)?.id ?? model
+  const modelLabel = (id: string) =>
+    NIM_MODELS.find((m) => m.id === id)?.label ?? id
 
   const patch = (threadId: string, turnId: string, fn: (t: Turn) => Turn) =>
     setThreads((prev) =>
@@ -68,28 +65,30 @@ export default function Chat03() {
       )
     )
 
-  const stream = (threadId: string, turnId: string) => {
-    const reply = replies[replyIndex % replies.length]
-    setReplyIndex(replyIndex + 1)
+  const stream = (threadId: string, turnId: string, answer?: string) => {
+    const canned = replies[replyIndex % replies.length]
+    const text = answer ?? canned.text
+    const reasoning = answer ? "" : canned.reasoning
+    if (!answer) {
+      setReplyIndex(replyIndex + 1)
+    }
     patch(threadId, turnId, (t) => ({
       ...t,
       text: "",
-      reasoning: reply.reasoning,
+      reasoning,
       thought: undefined,
       error: undefined,
       streaming: true,
     }))
     let shown = 0
     const tick = () => {
-      shown = Math.min(
-        reply.text.length,
-        shown + 2 + Math.floor(Math.random() * 5)
-      )
-      const done = shown >= reply.text.length
+      shown = Math.min(text.length, shown + 2 + Math.floor(Math.random() * 5))
+      const done = shown >= text.length
       patch(threadId, turnId, (t) => ({
         ...t,
-        text: reply.text.slice(0, shown),
-        thought: done ? 4 + Math.round(reply.reasoning.length / 40) : t.thought,
+        text: text.slice(0, shown),
+        thought:
+          done && reasoning ? 4 + Math.round(reasoning.length / 40) : t.thought,
         streaming: !done,
       }))
       timer.current = done
@@ -97,6 +96,35 @@ export default function Chat03() {
         : window.setTimeout(tick, tokenDelay * (0.5 + Math.random()))
     }
     tick()
+  }
+
+  const ask = async (
+    question: string,
+    threadId: string,
+    turnId: string
+  ): Promise<void> => {
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId, content: question, model }),
+      })
+      if (!response.ok) {
+        throw new Error(`chat request failed (${response.status})`)
+      }
+      const data = (await response.json()) as {
+        conversationId: string
+        reply: string
+      }
+      setConversationId(data.conversationId)
+      stream(threadId, turnId, data.reply)
+    } catch {
+      patch(threadId, turnId, (t) => ({
+        ...t,
+        streaming: false,
+        error: true,
+      }))
+    }
   }
 
   const stop = () => {
@@ -160,7 +188,7 @@ export default function Chat03() {
     setActiveId(id)
     setDraft("")
     setAttachment(null)
-    window.setTimeout(() => stream(id, replyId), thinkDelay)
+    void ask(text, id, replyId)
   }
 
   const retry = (turnId: string, next?: string) => {
@@ -170,6 +198,11 @@ export default function Chat03() {
     if (next) {
       setModel(next)
     }
+    const index = thread.turns.findIndex((t) => t.id === turnId)
+    const question = thread.turns
+      .slice(0, index)
+      .reverse()
+      .find((t) => t.role === "user")?.text
     patch(thread.id, turnId, (t) => ({
       ...t,
       text: "",
@@ -177,7 +210,9 @@ export default function Chat03() {
       error: undefined,
       streaming: true,
     }))
-    window.setTimeout(() => stream(thread.id, turnId), thinkDelay)
+    if (question) {
+      void ask(question, thread.id, turnId)
+    }
   }
 
   const edit = (turn: Turn) => {
@@ -206,7 +241,10 @@ export default function Chat03() {
             setActiveId(null)
           }
         }}
-        onNew={() => setActiveId(null)}
+        onNew={() => {
+          setActiveId(null)
+          setConversationId(null)
+        }}
         onSearch={() => setSearch(true)}
         onSelect={setActiveId}
         threads={threads}
@@ -226,13 +264,8 @@ export default function Chat03() {
                 />
               }
             >
-              <Logo
-                className="size-3.5"
-                vendor={
-                  models.find((m) => m.name === model)?.vendor ?? "openai"
-                }
-              />
-              {model}
+              <NvidiaLogo className="size-3.5" />
+              {modelLabel(model)}
               <IconChevronDown
                 className="size-3 text-muted-foreground"
                 stroke={2}
@@ -244,29 +277,29 @@ export default function Chat03() {
               sideOffset={6}
             >
               <DropdownMenuGroup className="flex flex-col gap-0.5">
-                {models.map((m) => (
+                {NIM_MODELS.map((m) => (
                   <DropdownMenuItem
                     className={cn(
                       "gap-2.5 rounded-md px-2.5 py-2",
-                      m.name === model && "bg-muted"
+                      m.id === model && "bg-muted"
                     )}
-                    key={m.name}
-                    onClick={() => setModel(m.name)}
+                    key={m.id}
+                    onClick={() => setModel(m.id)}
                   >
                     <span className="flex grow flex-col gap-0.5">
                       <span className="flex items-center gap-1.5 text-[13px]/4 font-medium">
-                        <Logo className="size-3 shrink-0" vendor={m.vendor} />
-                        {m.name}
+                        <NvidiaLogo className="size-3 shrink-0" />
+                        {m.label}
                       </span>
                       <span className="text-[11px]/3.5 text-muted-foreground">
-                        {m.hint}
+                        {m.description}
                       </span>
                     </span>
-                    {m.name === model && (
+                    {m.id === model && (
                       <IconCheck className="size-3.5" stroke={2.2} />
                     )}
                     <Kbd className="h-4.5 border border-border bg-background px-1.5 font-mono text-[10px]">
-                      {m.context}
+                      {m.reasoning ? "think" : "fast"}
                     </Kbd>
                   </DropdownMenuItem>
                 ))}

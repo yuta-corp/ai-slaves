@@ -39,8 +39,9 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 
 ## AI provider
 
-- NVIDIA NIM is the only provider: `lib/nim.ts` wraps `POST {NVIDIA_API_BASE_URL}/chat/completions` (default base `https://integrate.api.nvidia.com/v1`).
-- `NVIDIA_API_KEY` (nvapi-…) lives in `.env`; model ids are `publisher/model` and each agent stores its own in `Agent.model`.
+- NVIDIA NIM is the only provider: `lib/nim.ts` wraps `POST {NVIDIA_NIM_BASE_URL}/chat/completions` (default base `https://integrate.api.nvidia.com/v1`).
+- `NVIDIA_NIM_API_KEY` (nvapi-…) lives in `.env`; model ids are `publisher/model` and each agent stores its own in `Agent.model`.
+- Chat models offered in the UI are listed in `lib/nim-models.ts` (verified against the catalogue); the picker sends the chosen id to `POST /api/chat`, which persists the exchange in Postgres.
 
 ## Testing
 

@@ -20,15 +20,15 @@ export type NimChatResult = {
 const DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 function getApiKey() {
-  const apiKey = process.env.NVIDIA_API_KEY
+  const apiKey = process.env.NVIDIA_NIM_API_KEY
   if (!apiKey) {
-    throw new Error("NVIDIA_API_KEY is not set")
+    throw new Error("NVIDIA_NIM_API_KEY is not set")
   }
   return apiKey
 }
 
 function getBaseUrl() {
-  const baseUrl = process.env.NVIDIA_API_BASE_URL || DEFAULT_BASE_URL
+  const baseUrl = process.env.NVIDIA_NIM_BASE_URL || DEFAULT_BASE_URL
   return baseUrl.replace(/\/+$/, "")
 }
 
@@ -58,11 +58,18 @@ export async function chatCompletion(
 
   const payload = (await response.json()) as {
     model?: string
-    choices?: { message?: { content?: string } }[]
+    choices?: {
+      message?: { content?: string | null; reasoning_content?: string | null }
+    }[]
   }
-  const content = payload.choices?.[0]?.message?.content
+  const message = payload.choices?.[0]?.message
+  const content = message?.content
   if (!content) {
-    throw new Error("NVIDIA NIM response contained no message content")
+    throw new Error(
+      message?.reasoning_content
+        ? "NVIDIA NIM model returned reasoning only, no answer (raise maxTokens or use a non-reasoning model)"
+        : "NVIDIA NIM response contained no message content"
+    )
   }
 
   return { content, model: payload.model ?? request.model }
