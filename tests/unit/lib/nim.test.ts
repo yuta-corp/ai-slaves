@@ -20,13 +20,12 @@ function jsonResponse(body: unknown, init?: ResponseInit) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  delete process.env.NVIDIA_API_KEY
-  delete process.env.NVIDIA_API_BASE_URL
+  vi.unstubAllEnvs()
 })
 
 describe("chatCompletion", () => {
   it("posts the chat request to the NIM endpoint", async () => {
-    process.env.NVIDIA_API_KEY = "nvapi-test-key"
+    vi.stubEnv("NVIDIA_API_KEY", "nvapi-test-key")
     const fetchMock = mockFetch(
       jsonResponse({
         model: "nvidia/nemotron-3-nano-30b-a3b",
@@ -63,9 +62,9 @@ describe("chatCompletion", () => {
     })
   })
 
-  it("honours a custom base url", async () => {
-    process.env.NVIDIA_API_KEY = "nvapi-test-key"
-    process.env.NVIDIA_API_BASE_URL = "http://localhost:8000/v1/"
+  it("honours a custom base url and omits unset options", async () => {
+    vi.stubEnv("NVIDIA_API_KEY", "nvapi-test-key")
+    vi.stubEnv("NVIDIA_API_BASE_URL", "http://localhost:8000/v1/")
     const fetchMock = mockFetch(
       jsonResponse({ choices: [{ message: { content: "ok" } }] })
     )
@@ -75,13 +74,17 @@ describe("chatCompletion", () => {
       messages: [{ role: "user", content: "hi" }],
     })
 
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "http://localhost:8000/v1/chat/completions"
-    )
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe("http://localhost:8000/v1/chat/completions")
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: "meta/llama-3.3-70b-instruct",
+      messages: [{ role: "user", content: "hi" }],
+    })
   })
 
   it("throws when the api key is missing", async () => {
-    mockFetch(jsonResponse({}))
+    vi.stubEnv("NVIDIA_API_KEY", undefined)
+    const fetchMock = mockFetch(jsonResponse({}))
 
     await expect(
       chatCompletion({
@@ -89,10 +92,11 @@ describe("chatCompletion", () => {
         messages: [{ role: "user", content: "hi" }],
       })
     ).rejects.toThrow("NVIDIA_API_KEY is not set")
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it("throws with the status and body on an error response", async () => {
-    process.env.NVIDIA_API_KEY = "nvapi-test-key"
+    vi.stubEnv("NVIDIA_API_KEY", "nvapi-test-key")
     mockFetch(new Response("model not found", { status: 404 }))
 
     await expect(
@@ -104,7 +108,7 @@ describe("chatCompletion", () => {
   })
 
   it("throws when the response has no content", async () => {
-    process.env.NVIDIA_API_KEY = "nvapi-test-key"
+    vi.stubEnv("NVIDIA_API_KEY", "nvapi-test-key")
     mockFetch(jsonResponse({ choices: [] }))
 
     await expect(
