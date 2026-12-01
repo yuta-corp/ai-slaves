@@ -28,7 +28,7 @@ function getApiKey() {
 }
 
 function getBaseUrl() {
-  const baseUrl = process.env.NVIDIA_API_BASE_URL ?? DEFAULT_BASE_URL
+  const baseUrl = process.env.NVIDIA_API_BASE_URL || DEFAULT_BASE_URL
   return baseUrl.replace(/\/+$/, "")
 }
 
@@ -46,12 +46,8 @@ export async function chatCompletion(
     body: JSON.stringify({
       model: request.model,
       messages: request.messages,
-      ...(request.temperature !== undefined
-        ? { temperature: request.temperature }
-        : {}),
-      ...(request.maxTokens !== undefined
-        ? { max_tokens: request.maxTokens }
-        : {}),
+      temperature: request.temperature,
+      max_tokens: request.maxTokens,
     }),
   })
 

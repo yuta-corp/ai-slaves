@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { chatCompletion } from "@/lib/nim"
+
 const hasApiKey = Boolean(process.env.NVIDIA_API_KEY)
 
 describe.skipIf(!hasApiKey)("NVIDIA NIM", () => {
   it("returns a completion", async () => {
-    const { chatCompletion } = await import("@/lib/nim")
-
     const result = await chatCompletion({
       model: "nvidia/nemotron-3-nano-30b-a3b",
       messages: [
