@@ -37,6 +37,11 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - Copy `.env.example` to `.env` first; `DATABASE_URL` points at the local `slaves` Postgres database.
 - `pnpm db:migrate` (prisma migrate dev), `pnpm db:generate`, `pnpm db:studio`. Client is generated on install into `lib/generated/prisma` (gitignored).
 
+## AI provider
+
+- NVIDIA NIM is the only provider: `lib/nim.ts` wraps `POST {NVIDIA_API_BASE_URL}/chat/completions` (default base `https://integrate.api.nvidia.com/v1`).
+- `NVIDIA_API_KEY` (nvapi-…) lives in `.env`; model ids are `publisher/model` and each agent stores its own in `Agent.model`.
+
 ## Testing
 
 - `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local DB; skipped without `DATABASE_URL`)
