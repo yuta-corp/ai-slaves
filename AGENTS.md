@@ -41,8 +41,10 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 ## Chat API
 
 - `POST /api/chat` is the only entry point: it stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
-- A conversation is owned by the client that created it: the response returns a `token`, every follow-up request must send back `conversationId` + `token` (a missing or wrong token is a 404).
+- The browser owns a secret (`X-Chat-Client` header, `lib/chat-client.ts`): the server scopes every read and write with it, so a client only sees its own conversations.
+- `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`.
 - `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
+- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the client with their last messages.
 - The user message and its answer are written in one transaction after the model call succeeds: a failed call leaves no orphan row.
 
 ## AI provider

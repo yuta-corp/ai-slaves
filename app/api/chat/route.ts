@@ -5,9 +5,18 @@ import { prisma } from "@/lib/prisma"
 const SYSTEM_PROMPT =
   "You are the assistant of AI Slaves, Utah Corporation's internal AI platform. Answer clearly and concisely."
 
+// The client sends its secret in this header: it scopes every read and write.
+// The share header carries the tokens of the conversations shared with the
+// client, it grants access to those conversations only.
+const CLIENT_HEADER = "x-chat-client"
+const SHARE_HEADER = "x-chat-share"
+
+// Bound on the context sent to the model and on the history returned to the
+// client, so a long conversation cannot blow up the request size.
+const MAX_CONTEXT_MESSAGES = 40
+
 type ChatRequestBody = {
   conversationId?: string
-  token?: string
   content?: string
   model?: string
   action?: "send" | "regenerate" | "replace"
@@ -15,13 +24,32 @@ type ChatRequestBody = {
   userMessageId?: string
 }
 
+type UpdateBody = {
+  id?: string
+  title?: string
+  pinned?: boolean
+  archived?: boolean
+  share?: boolean
+}
+
 type StoredMessage = {
   id: string
   role: "USER" | "ASSISTANT"
   content: string
+  createdAt: Date
 }
 
-const messageOrder = [{ createdAt: "asc" as const }, { id: "asc" as const }]
+type ConversationRow = {
+  id: string
+  clientToken: string
+  shareToken: string | null
+}
+
+// The question and its answer are written in the same transaction and can
+// share a timestamp: the enum order (USER before ASSISTANT) keeps them in
+// order, the message id cannot (the client picks the question id).
+const oldestFirst = [{ createdAt: "asc" as const }, { role: "asc" as const }]
+const newestFirst = [{ createdAt: "desc" as const }, { role: "desc" as const }]
 
 function toNimMessage(message: StoredMessage) {
   return {
@@ -30,7 +58,134 @@ function toNimMessage(message: StoredMessage) {
   }
 }
 
+function credentials(request: Request) {
+  return {
+    client: request.headers.get(CLIENT_HEADER)?.trim() || null,
+    shares: (request.headers.get(SHARE_HEADER) ?? "")
+      .split(",")
+      .map((token) => token.trim())
+      .filter(Boolean),
+  }
+}
+
+function canAccess(
+  conversation: ConversationRow,
+  access: ReturnType<typeof credentials>
+) {
+  return (
+    conversation.clientToken === access.client ||
+    (conversation.shareToken !== null &&
+      access.shares.includes(conversation.shareToken))
+  )
+}
+
+export async function GET(request: Request) {
+  const access = credentials(request)
+  if (!access.client) {
+    return Response.json({ error: "missing client token" }, { status: 401 })
+  }
+
+  const conversations = await prisma.conversation.findMany({
+    where: {
+      OR: [
+        { clientToken: access.client },
+        ...(access.shares.length > 0
+          ? [{ shareToken: { in: access.shares } }]
+          : []),
+      ],
+    },
+    orderBy: { updatedAt: "desc" },
+    include: {
+      messages: { orderBy: newestFirst, take: MAX_CONTEXT_MESSAGES },
+    },
+  })
+
+  return Response.json({
+    conversations: conversations.map((conversation) => ({
+      id: conversation.id,
+      title: conversation.title,
+      pinned: conversation.pinned,
+      archived: conversation.archived,
+      updatedAt: conversation.updatedAt,
+      messages: conversation.messages.reverse(),
+    })),
+  })
+}
+
+export async function PATCH(request: Request) {
+  const access = credentials(request)
+  if (!access.client) {
+    return Response.json({ error: "missing client token" }, { status: 401 })
+  }
+
+  let body: UpdateBody
+  try {
+    body = (await request.json()) as UpdateBody
+  } catch {
+    return Response.json({ error: "invalid JSON body" }, { status: 400 })
+  }
+  if (!body.id) {
+    return Response.json({ error: "id is required" }, { status: 400 })
+  }
+
+  const existing = await prisma.conversation.findUnique({
+    where: { id: body.id },
+  })
+  if (!existing || !canAccess(existing, access)) {
+    return Response.json({ error: "conversation not found" }, { status: 404 })
+  }
+
+  const updated = await prisma.conversation.update({
+    where: { id: body.id },
+    data: {
+      ...(body.title ? { title: body.title.slice(0, 60) } : {}),
+      ...(typeof body.pinned === "boolean" ? { pinned: body.pinned } : {}),
+      ...(typeof body.archived === "boolean"
+        ? { archived: body.archived }
+        : {}),
+      ...(body.share && !existing.shareToken
+        ? { shareToken: crypto.randomUUID() }
+        : {}),
+    },
+  })
+
+  return Response.json({
+    id: updated.id,
+    title: updated.title,
+    pinned: updated.pinned,
+    archived: updated.archived,
+    shareToken: updated.shareToken,
+  })
+}
+
+export async function DELETE(request: Request) {
+  const access = credentials(request)
+  if (!access.client) {
+    return Response.json({ error: "missing client token" }, { status: 401 })
+  }
+  const conversationId = new URL(request.url).searchParams.get("id")
+  if (!conversationId) {
+    return Response.json({ error: "id is required" }, { status: 400 })
+  }
+
+  // Only the owner can delete a conversation.
+  const deleted = await prisma.conversation.deleteMany({
+    where: { id: conversationId, clientToken: access.client },
+  })
+  if (deleted.count === 0) {
+    return Response.json({ error: "conversation not found" }, { status: 404 })
+  }
+
+  return Response.json({ deleted: true })
+}
+
 export async function POST(request: Request) {
+  const access = credentials(request)
+  const client = access.client
+  if (!client) {
+    return Response.json({ error: "missing client token" }, { status: 401 })
+  }
+
   let body: ChatRequestBody
   try {
     body = (await request.json()) as ChatRequestBody
@@ -58,13 +213,13 @@ export async function POST(request: Request) {
   const conversation = conversationId
     ? await prisma.conversation.findUnique({
         where: { id: conversationId },
-        include: { messages: { orderBy: messageOrder } },
+        include: { messages: { orderBy: oldestFirst } },
       })
     : null
 
-  // The token proves the caller owns the conversation: a conversation id alone
-  // is not enough to read or extend it.
-  if (conversationId && (!conversation || conversation.token !== body.token)) {
+  // An unknown id is a conversation the client creates on the fly (it picks
+  // the id); an existing one must belong to the client.
+  if (conversation && !canAccess(conversation, access)) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
   }
 
@@ -73,7 +228,7 @@ export async function POST(request: Request) {
   let history: StoredMessage[]
   let staleMessageIds: string[] = []
   let createUserMessage = true
-  let regeneratedUserMessageId: string | undefined
+  let questionMessageId = ""
 
   if (action === "regenerate") {
     if (!conversation || !body.targetMessageId) {
@@ -96,24 +251,24 @@ export async function POST(request: Request) {
       return Response.json({ error: "nothing to regenerate" }, { status: 400 })
     }
     question = messages[questionIndex].content
+    questionMessageId = messages[questionIndex].id
     history = messages.slice(0, questionIndex + 1)
     staleMessageIds = messages
       .slice(questionIndex + 1)
       .map((message) => message.id)
     createUserMessage = false
-    regeneratedUserMessageId = messages[questionIndex].id
   } else if (action === "replace") {
-    const targetIndex = body.targetMessageId
-      ? messages.findIndex((message) => message.id === body.targetMessageId)
-      : -1
-    if (targetIndex === -1) {
-      // The question was never stored (the previous attempt failed): keep the
-      // conversation and append the new one.
-      history = messages
-    } else {
-      history = messages.slice(0, targetIndex)
-      staleMessageIds = messages.slice(targetIndex).map((message) => message.id)
+    if (!conversation || !body.targetMessageId) {
+      return Response.json({ error: "nothing to replace" }, { status: 400 })
     }
+    const targetIndex = messages.findIndex(
+      (message) => message.id === body.targetMessageId
+    )
+    if (targetIndex === -1) {
+      return Response.json({ error: "message not found" }, { status: 404 })
+    }
+    history = messages.slice(0, targetIndex)
+    staleMessageIds = messages.slice(targetIndex).map((message) => message.id)
   } else {
     if (!question) {
       return Response.json({ error: "content is required" }, { status: 400 })
@@ -128,15 +283,18 @@ export async function POST(request: Request) {
   let reply: string
   let reasoning: string | null
   try {
+    const context = [
+      ...history.map(toNimMessage),
+      ...(createUserMessage
+        ? [{ role: "user" as const, content: question }]
+        : []),
+    ]
     const result = await chatCompletion({
       model: model.id,
       maxTokens: model.maxTokens,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        ...history.map(toNimMessage),
-        ...(createUserMessage
-          ? [{ role: "user" as const, content: question }]
-          : []),
+        ...context.slice(-MAX_CONTEXT_MESSAGES),
       ],
     })
     reply = result.content
@@ -155,7 +313,11 @@ export async function POST(request: Request) {
       const target =
         conversation ??
         (await tx.conversation.create({
-          data: { title: question.slice(0, 60) },
+          data: {
+            id: conversationId || undefined,
+            clientToken: client,
+            title: question.slice(0, 60),
+          },
         }))
 
       if (staleMessageIds.length > 0) {
@@ -164,6 +326,7 @@ export async function POST(request: Request) {
         })
       }
 
+      let userMessageId = ""
       if (createUserMessage) {
         const userMessage = await tx.message.create({
           data: {
@@ -173,7 +336,9 @@ export async function POST(request: Request) {
             content: question,
           },
         })
-        regeneratedUserMessageId = userMessage.id
+        userMessageId = userMessage.id
+      } else {
+        userMessageId = questionMessageId
       }
 
       const assistant = await tx.message.create({
@@ -191,9 +356,8 @@ export async function POST(request: Request) {
 
       return {
         conversationId: target.id,
-        token: target.token,
         messageId: assistant.id,
-        userMessageId: regeneratedUserMessageId ?? "",
+        userMessageId,
       }
     })
 

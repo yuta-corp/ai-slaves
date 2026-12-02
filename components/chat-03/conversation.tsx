@@ -47,6 +47,7 @@ export type Thread = {
   updated: string
   group: "today" | "yesterday" | "week"
   pinned?: boolean
+  archived?: boolean
   turns: Turn[]
 }
 

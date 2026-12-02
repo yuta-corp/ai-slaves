@@ -63,13 +63,20 @@ model Agent {
 
 model Conversation {
   id String @id @default(cuid())
-  // Bearer token proving the caller owns the conversation: the id is
-  // guessable from logs, the token is not.
-  token     String   @unique @default(dbgenerated("gen_random_uuid()"))
-  title     String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  messages  Message[]
+  // Secret owned by the browser client: it scopes every read and write, so a
+  // conversation is only reachable by the client that created it.
+  clientToken String
+  // Optional second key: it lets a colleague open the conversation from a
+  // shared link, without giving access to the other conversations.
+  shareToken String? @unique
+  pinned     Boolean   @default(false)
+  archived   Boolean   @default(false)
+  title      String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  messages   Message[]
+
+  @@index([clientToken])
 }
 
 model Message {

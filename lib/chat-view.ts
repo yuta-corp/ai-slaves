@@ -1,0 +1,68 @@
+import type { Thread, Turn } from "@/components/chat-03/conversation"
+
+export type StoredConversation = {
+  id: string
+  title: string
+  pinned: boolean
+  archived: boolean
+  updatedAt: string
+  messages: {
+    id: string
+    role: "USER" | "ASSISTANT"
+    content: string
+    createdAt: string
+  }[]
+}
+
+const day = 24 * 60 * 60 * 1000
+
+export function groupOf(date: Date): Thread["group"] {
+  const age = Date.now() - date.getTime()
+  if (age < day) {
+    return "today"
+  }
+  if (age < 2 * day) {
+    return "yesterday"
+  }
+  return "week"
+}
+
+export function formatUpdated(date: Date): string {
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+  if (minutes < 1) {
+    return "now"
+  }
+  if (minutes < 60) {
+    return `${minutes}m`
+  }
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) {
+    return `${hours}h`
+  }
+  return `${Math.floor(hours / 24)}d`
+}
+
+export function toTurn(message: StoredConversation["messages"][number]): Turn {
+  return {
+    id: message.id,
+    role: message.role === "USER" ? "user" : "assistant",
+    text: message.content,
+    messageId: message.id,
+    day: groupOf(new Date(message.createdAt)),
+  }
+}
+
+export function toThread(conversation: StoredConversation): Thread {
+  const turns = conversation.messages.map(toTurn)
+  const last = turns[turns.length - 1]
+  return {
+    id: conversation.id,
+    title: conversation.title,
+    preview: last?.text ?? "",
+    updated: formatUpdated(new Date(conversation.updatedAt)),
+    group: groupOf(new Date(conversation.updatedAt)),
+    pinned: conversation.pinned,
+    archived: conversation.archived,
+    turns,
+  }
+}
