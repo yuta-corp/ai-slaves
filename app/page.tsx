@@ -7,17 +7,20 @@ import { BlackHoleHeroSection } from "@/components/landing/black-hole-hero-secti
 export default function Page() {
   return (
     <main className="relative min-h-svh overflow-hidden bg-black">
-      <BlackHoleHeroSection
-        className="absolute inset-0"
-        exposure={0.95}
-        glow={1.1}
-        maxDpr={1.5}
-        resolution={0.65}
-        scrim="left"
-        scrimStrength={0.8}
-        starBrightness={0.3}
-        steps={260}
-      />
+      {/* The hero host carries its own `relative`, so it needs an absolute
+          wrapper to cover the page instead of collapsing to zero height. */}
+      <div className="absolute inset-0">
+        <BlackHoleHeroSection
+          exposure={0.95}
+          glow={1.1}
+          maxDpr={1.5}
+          resolution={0.65}
+          scrim="left"
+          scrimStrength={0.8}
+          starBrightness={0.3}
+          steps={260}
+        />
+      </div>
       <div className="relative z-10 flex min-h-svh flex-col justify-end p-8 md:p-14">
         <div className="max-w-lg">
           <p className="text-xs font-medium tracking-[0.3em] text-[#FF9838] uppercase">
@@ -32,6 +35,7 @@ export default function Page() {
           </p>
           <Button
             className="mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
+            nativeButton={false}
             render={<Link href="/chat" />}
             size="lg"
           >
