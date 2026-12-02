@@ -214,6 +214,75 @@ describe.skipIf(!hasDb)("POST /api/chat", () => {
     await prisma.conversation.delete({ where: { id: first.conversationId } })
   })
 
+  it("stores the message id chosen by the client", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const userMessageId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({ content: "Hello", userMessageId })
+    )
+    expect(response.status).toBe(200)
+
+    const payload = (await response.json()) as { conversationId: string }
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: payload.conversationId },
+      include: { messages: true },
+    })
+    expect(conversation?.messages[0].id).toBe(userMessageId)
+
+    await prisma.conversation.delete({ where: { id: payload.conversationId } })
+  })
+
+  it("replaces a message and everything after it", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Answer")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const firstId = crypto.randomUUID()
+    const first = (await (
+      await POST(chatRequest({ content: "Hello", userMessageId: firstId }))
+    ).json()) as { conversationId: string; token: string }
+    await POST(
+      chatRequest({
+        conversationId: first.conversationId,
+        token: first.token,
+        content: "Second",
+        userMessageId: crypto.randomUUID(),
+      })
+    )
+
+    const response = await POST(
+      chatRequest({
+        conversationId: first.conversationId,
+        token: first.token,
+        action: "replace",
+        targetMessageId: firstId,
+        content: "Edited",
+        userMessageId: crypto.randomUUID(),
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: first.conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Edited"],
+      ["ASSISTANT", "Answer"],
+    ])
+
+    await prisma.conversation.delete({ where: { id: first.conversationId } })
+  })
+
   it("keeps nothing when the model call fails", async () => {
     vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
     const fetchMock = vi.fn<
