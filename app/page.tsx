@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/button"
 import { BlackHoleHeroSection } from "@/components/landing/black-hole-hero-section"
 
 // 60/30/10: the void (the canvas) carries the page, the ember of the disc is
@@ -33,14 +34,15 @@ export default function Page() {
             The internal AI platform of Utah Corporation: one workspace for
             every company AI usage.
           </p>
-          <Button
-            className="mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
-            nativeButton={false}
-            render={<Link href="/chat" />}
-            size="lg"
+          <Link
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
+            )}
+            href="/chat"
           >
             Open the chat
-          </Button>
+          </Link>
         </div>
       </div>
     </main>
