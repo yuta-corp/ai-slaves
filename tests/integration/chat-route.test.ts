@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const hasDb = Boolean(process.env.DATABASE_URL)
 
+const SYSTEM_PROMPT =
+  "You are the assistant of AI Slaves, Utah Corporation's internal AI platform. Answer clearly and concisely."
+
 function chatRequest(body: unknown) {
   return new Request("http://localhost/api/chat", {
     method: "POST",
@@ -10,21 +13,29 @@ function chatRequest(body: unknown) {
   })
 }
 
-function mockNimReply(content: string) {
+function mockNimReply(content: string, reasoning: string | null = null) {
   const fetchMock = vi.fn<
     (url: string, init: RequestInit) => Promise<Response>
   >(
     async () =>
       new Response(
         JSON.stringify({
-          model: "nvidia/nemotron-3-nano-30b-a3b",
-          choices: [{ message: { content } }],
+          model: "nvidia/nemotron-3.5-bolt-e4b",
+          choices: [{ message: { content, reasoning_content: reasoning } }],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       )
   )
   vi.stubGlobal("fetch", fetchMock)
   return fetchMock
+}
+
+function sentMessages(fetchMock: ReturnType<typeof mockNimReply>, call = 0) {
+  const request = fetchMock.mock.calls[call]
+  return JSON.parse(request[1].body as string) as {
+    model: string
+    messages: { role: string; content: string }[]
+  }
 }
 
 describe.skipIf(!hasDb)("POST /api/chat", () => {
@@ -44,9 +55,12 @@ describe.skipIf(!hasDb)("POST /api/chat", () => {
 
     const payload = (await response.json()) as {
       conversationId: string
+      token: string
+      messageId: string
       reply: string
     }
     expect(payload.reply).toBe("Bonjour")
+    expect(payload.token).not.toBe("")
 
     const conversation = await prisma.conversation.findUnique({
       where: { id: payload.conversationId },
@@ -71,31 +85,24 @@ describe.skipIf(!hasDb)("POST /api/chat", () => {
 
     const first = (await (
       await POST(chatRequest({ content: "Hello" }))
-    ).json()) as { conversationId: string }
+    ).json()) as { conversationId: string; token: string }
     await POST(
-      chatRequest({ conversationId: first.conversationId, content: "Again" })
+      chatRequest({
+        conversationId: first.conversationId,
+        token: first.token,
+        content: "Again",
+      })
     )
 
-    const request = fetchMock.mock.calls[1]
-    const body = JSON.parse(request[1].body as string) as {
-      messages: { role: string; content: string }[]
-    }
-    expect(body.messages.map((message) => message.content)).toEqual([
-      "You are the assistant of AI Slaves, Utah Corporation's internal AI platform. Answer clearly and concisely.",
-      "Hello",
-      "Again",
-      "Again",
+    const body = sentMessages(fetchMock, 1)
+    expect(body.messages).toEqual([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: "Hello" },
+      { role: "assistant", content: "Again" },
+      { role: "user", content: "Again" },
     ])
 
     await prisma.conversation.delete({ where: { id: first.conversationId } })
-  })
-
-  it("rejects an empty message", async () => {
-    const { POST } = await import("@/app/api/chat/route")
-
-    const response = await POST(chatRequest({ content: "   " }))
-
-    expect(response.status).toBe(400)
   })
 
   it("uses the model requested by the client", async () => {
@@ -112,11 +119,9 @@ describe.skipIf(!hasDb)("POST /api/chat", () => {
       })
     )
     expect(response.status).toBe(200)
-
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as {
-      model: string
-    }
-    expect(body.model).toBe("nvidia/nemotron-3.5-lightning-30b-a3b")
+    expect(sentMessages(fetchMock).model).toBe(
+      "nvidia/nemotron-3.5-lightning-30b-a3b"
+    )
 
     const payload = (await response.json()) as { conversationId: string }
     await prisma.conversation.delete({ where: { id: payload.conversationId } })
@@ -130,5 +135,104 @@ describe.skipIf(!hasDb)("POST /api/chat", () => {
     )
 
     expect(response.status).toBe(400)
+  })
+
+  it("rejects an empty message", async () => {
+    const { POST } = await import("@/app/api/chat/route")
+
+    const response = await POST(chatRequest({ content: "   " }))
+
+    expect(response.status).toBe(400)
+  })
+
+  it("refuses a conversation without its token", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const first = (await (
+      await POST(chatRequest({ content: "Hello" }))
+    ).json()) as { conversationId: string }
+
+    const response = await POST(
+      chatRequest({
+        conversationId: first.conversationId,
+        token: "not-the-token",
+        content: "Again",
+      })
+    )
+
+    expect(response.status).toBe(404)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: first.conversationId },
+      include: { messages: true },
+    })
+    expect(conversation?.messages).toHaveLength(2)
+
+    await prisma.conversation.delete({ where: { id: first.conversationId } })
+  })
+
+  it("regenerates an answer without repeating the question", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockNimReply("Again")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const first = (await (
+      await POST(chatRequest({ content: "Hello" }))
+    ).json()) as { conversationId: string; token: string; messageId: string }
+
+    const response = await POST(
+      chatRequest({
+        conversationId: first.conversationId,
+        token: first.token,
+        action: "regenerate",
+        targetMessageId: first.messageId,
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: first.conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello"],
+      ["ASSISTANT", "Again"],
+    ])
+    expect(sentMessages(fetchMock, 1).messages).toEqual([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: "Hello" },
+    ])
+
+    await prisma.conversation.delete({ where: { id: first.conversationId } })
+  })
+
+  it("keeps nothing when the model call fails", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = vi.fn<
+      (url: string, init: RequestInit) => Promise<Response>
+    >(
+      async () =>
+        new Response("boom", {
+          status: 500,
+        })
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const before = await prisma.conversation.count()
+    const response = await POST(chatRequest({ content: "Hello" }))
+
+    expect(response.status).toBe(502)
+    expect(await prisma.conversation.count()).toBe(before)
   })
 })

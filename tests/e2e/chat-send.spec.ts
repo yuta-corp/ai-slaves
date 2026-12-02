@@ -9,5 +9,6 @@ test("chat sends a message and shows the NIM answer", async ({ page }) => {
 
   const answer = page.locator('[data-slot="message-scroller-item"] p').last()
   await expect(answer).toBeVisible({ timeout: 60_000 })
-  await expect(answer).not.toHaveText("")
+  await expect(answer).toContainText("ready")
+  await expect(page.getByText("The response was interrupted")).toHaveCount(0)
 })

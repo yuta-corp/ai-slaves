@@ -48,30 +48,28 @@ model Project {
 }
 
 model Agent {
-  id            String         @id @default(cuid())
-  name          String
-  role          AgentRole
-  status        AgentStatus    @default(IDLE)
-  model         String
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  projectId     String?
-  project       Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  conversations Conversation[]
+  id        String      @id @default(cuid())
+  name      String
+  role      AgentRole
+  status    AgentStatus @default(IDLE)
+  model     String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  projectId String?
+  project   Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
 }
 
 model Conversation {
-  id        String    @id @default(cuid())
+  id String @id @default(cuid())
+  // Bearer token proving the caller owns the conversation: the id is
+  // guessable from logs, the token is not.
+  token     String   @unique @default(dbgenerated("gen_random_uuid()"))
   title     String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  agentId   String?
-  agent     Agent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   messages  Message[]
-
-  @@index([agentId])
 }
 
 model Message {

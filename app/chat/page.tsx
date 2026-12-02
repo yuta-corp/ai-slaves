@@ -34,10 +34,30 @@ import { NvidiaLogo } from "@/components/brand/nvidia-logo"
 import { NIM_MODELS } from "@/lib/nim-models"
 import data from "./data.json" with { type: "json" }
 
-const { replies } = data
 const seed = data.threads as Thread[]
 
 const tokenDelay = 40
+
+type ChatSession = {
+  conversationId: string
+  token: string
+}
+
+type ChatResponse = {
+  conversationId: string
+  token: string
+  messageId: string
+  userMessageId: string
+  reply: string
+  reasoning: string | null
+}
+
+type AskOptions = {
+  action?: "send" | "regenerate" | "replace"
+  targetMessageId?: string
+  userMessageId?: string
+  model?: string
+}
 
 export default function Chat03() {
   const [threads, setThreads] = useState(seed)
@@ -46,9 +66,13 @@ export default function Chat03() {
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [model, setModel] = useState(NIM_MODELS[0].id)
   const [search, setSearch] = useState(false)
-  const [replyIndex, setReplyIndex] = useState(0)
-  const [conversationId, setConversationId] = useState<string | null>(null)
+  const [sessions, setSessions] = useState<Record<string, ChatSession>>({})
+  const [pendingReplace, setPendingReplace] = useState<{
+    threadId: string
+    messageId: string
+  } | null>(null)
   const timer = useRef<number | null>(null)
+  const abort = useRef<AbortController | null>(null)
 
   const thread = threads.find((t) => t.id === activeId) ?? null
   const streaming = thread?.turns.some((t) => t.streaming) ?? false
@@ -65,13 +89,13 @@ export default function Chat03() {
       )
     )
 
-  const stream = (threadId: string, turnId: string, answer?: string) => {
-    const canned = replies[replyIndex % replies.length]
-    const text = answer ?? canned.text
-    const reasoning = answer ? "" : canned.reasoning
-    if (!answer) {
-      setReplyIndex(replyIndex + 1)
-    }
+  const stream = (
+    threadId: string,
+    turnId: string,
+    answer: string,
+    reasoning?: string,
+    thought?: number
+  ) => {
     patch(threadId, turnId, (t) => ({
       ...t,
       text: "",
@@ -82,13 +106,12 @@ export default function Chat03() {
     }))
     let shown = 0
     const tick = () => {
-      shown = Math.min(text.length, shown + 2 + Math.floor(Math.random() * 5))
-      const done = shown >= text.length
+      shown = Math.min(answer.length, shown + 2 + Math.floor(Math.random() * 5))
+      const done = shown >= answer.length
       patch(threadId, turnId, (t) => ({
         ...t,
-        text: text.slice(0, shown),
-        thought:
-          done && reasoning ? 4 + Math.round(reasoning.length / 40) : t.thought,
+        text: answer.slice(0, shown),
+        thought: done ? thought : t.thought,
         streaming: !done,
       }))
       timer.current = done
@@ -101,29 +124,60 @@ export default function Chat03() {
   const ask = async (
     question: string,
     threadId: string,
-    turnId: string
-  ): Promise<void> => {
+    turnId: string,
+    options: AskOptions = {}
+  ): Promise<ChatResponse | null> => {
+    const controller = new AbortController()
+    abort.current = controller
+    const session = sessions[threadId]
+    const startedAt = Date.now()
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId, content: question, model }),
+        signal: controller.signal,
+        body: JSON.stringify({
+          conversationId: session?.conversationId,
+          token: session?.token,
+          content: question,
+          model: options.model ?? model,
+          action: options.action ?? "send",
+          targetMessageId: options.targetMessageId,
+          userMessageId: options.userMessageId,
+        }),
       })
       if (!response.ok) {
         throw new Error(`chat request failed (${response.status})`)
       }
-      const data = (await response.json()) as {
-        conversationId: string
-        reply: string
-      }
-      setConversationId(data.conversationId)
-      stream(threadId, turnId, data.reply)
+      const payload = (await response.json()) as ChatResponse
+      setSessions((prev) => ({
+        ...prev,
+        [threadId]: {
+          conversationId: payload.conversationId,
+          token: payload.token,
+        },
+      }))
+      patch(threadId, turnId, (t) => ({ ...t, messageId: payload.messageId }))
+      const thought = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
+      stream(
+        threadId,
+        turnId,
+        payload.reply,
+        payload.reasoning ?? undefined,
+        thought
+      )
+      return payload
     } catch {
       patch(threadId, turnId, (t) => ({
         ...t,
         streaming: false,
         error: true,
       }))
+      return null
+    } finally {
+      if (abort.current === controller) {
+        abort.current = null
+      }
     }
   }
 
@@ -132,6 +186,7 @@ export default function Chat03() {
       window.clearTimeout(timer.current)
       timer.current = null
     }
+    abort.current?.abort()
     const live = thread?.turns.find((t) => t.streaming)
     if (thread && live) {
       patch(thread.id, live.id, (t) => ({
@@ -144,9 +199,19 @@ export default function Chat03() {
 
   const send = () => {
     const text = draft.trim()
+    if (!text) {
+      return
+    }
+    const userMessageId = crypto.randomUUID()
     const replyId = crypto.randomUUID()
     const turns: Turn[] = [
-      { id: crypto.randomUUID(), role: "user", text, day: "today" },
+      {
+        id: crypto.randomUUID(),
+        role: "user",
+        text,
+        day: "today",
+        messageId: userMessageId,
+      },
       {
         id: replyId,
         role: "assistant",
@@ -156,6 +221,8 @@ export default function Chat03() {
       },
     ]
     const id = thread?.id ?? crypto.randomUUID()
+    const replacement =
+      pendingReplace?.threadId === id ? pendingReplace.messageId : undefined
     setThreads((prev) =>
       thread
         ? [
@@ -188,31 +255,75 @@ export default function Chat03() {
     setActiveId(id)
     setDraft("")
     setAttachment(null)
-    void ask(text, id, replyId)
+    setPendingReplace(null)
+    void ask(text, id, replyId, {
+      action: replacement ? "replace" : "send",
+      targetMessageId: replacement,
+      userMessageId,
+    })
   }
 
   const retry = (turnId: string, next?: string) => {
     if (!thread) {
       return
     }
+    const modelId = next
+      ? (NIM_MODELS.find((m) => m.label === next)?.id ?? next)
+      : model
     if (next) {
-      setModel(next)
+      setModel(modelId)
     }
     const index = thread.turns.findIndex((t) => t.id === turnId)
+    const target = thread.turns[index]
     const question = thread.turns
       .slice(0, index)
       .reverse()
-      .find((t) => t.role === "user")?.text
+      .find((t) => t.role === "user")
+    if (!target || !question) {
+      return
+    }
+    // The conversation is truncated at the retried turn, in the database and
+    // in the UI, so both stay in sync.
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === thread.id ? { ...t, turns: t.turns.slice(0, index + 1) } : t
+      )
+    )
     patch(thread.id, turnId, (t) => ({
       ...t,
       text: "",
       thought: undefined,
+      reasoning: undefined,
       error: undefined,
       streaming: true,
     }))
-    if (question) {
-      void ask(question, thread.id, turnId)
+
+    if (target.messageId) {
+      void ask(question.text, thread.id, turnId, {
+        action: "regenerate",
+        targetMessageId: target.messageId,
+        model: modelId,
+      })
+      return
     }
+
+    const userTurn = thread.turns
+      .slice(0, index)
+      .reverse()
+      .find((t) => t.role === "user")
+    const replacement = userTurn?.messageId
+    void ask(question.text, thread.id, turnId, {
+      action: replacement ? "replace" : "send",
+      targetMessageId: replacement,
+      model: modelId,
+    }).then((payload) => {
+      if (payload && replacement) {
+        patch(thread.id, userTurn!.id, (t) => ({
+          ...t,
+          messageId: payload.userMessageId,
+        }))
+      }
+    })
   }
 
   const edit = (turn: Turn) => {
@@ -226,6 +337,9 @@ export default function Chat03() {
       )
     )
     setDraft(turn.text)
+    setPendingReplace(
+      turn.messageId ? { threadId: thread.id, messageId: turn.messageId } : null
+    )
   }
 
   return (
@@ -243,7 +357,7 @@ export default function Chat03() {
         }}
         onNew={() => {
           setActiveId(null)
-          setConversationId(null)
+          setPendingReplace(null)
         }}
         onSearch={() => setSearch(true)}
         onSelect={setActiveId}
@@ -320,7 +434,7 @@ export default function Chat03() {
         </header>
 
         <Conversation
-          altModel={altModel}
+          altModel={modelLabel(altModel)}
           onEdit={edit}
           onOpen={setActiveId}
           onRetry={retry}

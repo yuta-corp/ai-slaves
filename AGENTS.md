@@ -35,7 +35,15 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 ## Database
 
 - Copy `.env.example` to `.env` first; `DATABASE_URL` points at the local `slaves` Postgres database.
-- `pnpm db:migrate` (prisma migrate dev), `pnpm db:generate`, `pnpm db:studio`. Client is generated on install into `lib/generated/prisma` (gitignored).
+- `pnpm db:migrate` (prisma migrate dev), `pnpm db:generate`, `pnpm db:deploy` (prisma migrate deploy), `pnpm db:studio`. Client is generated on install into `lib/generated/prisma` (gitignored).
+- Hosted database (Neon) runs the same migrations: the Vercel build runs `prisma migrate deploy` before `next build` (`vercel-build` script).
+
+## Chat API
+
+- `POST /api/chat` is the only entry point: it stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
+- A conversation is owned by the client that created it: the response returns a `token`, every follow-up request must send back `conversationId` + `token` (a missing or wrong token is a 404).
+- `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
+- The user message and its answer are written in one transaction after the model call succeeds: a failed call leaves no orphan row.
 
 ## AI provider
 
@@ -48,6 +56,13 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local DB; skipped without `DATABASE_URL`)
 - `pnpm test:e2e` — Playwright (`tests/e2e`); it starts the dev server itself
 - Run one file: `pnpm exec vitest run <file>` or `pnpm exec playwright test <file>`
+
+## Deployment
+
+- Vercel project `ai-slaves` (scope `tiavina-andriamamivonys-projects`). The GitHub connection is not set up: deployments are triggered from the CLI.
+- Branch mapping: `prod` → Production (`ai-slaves.vercel.app`), `preprod` → Preview (beta), `dev` → Preview (dev).
+- `vercel deploy --prod` deploys the current branch as production, `vercel deploy` as preview. Environment variables: `vercel env add <NAME> production|preview`.
+- The build applies the pending migrations first (`vercel-build`), so a schema change only needs its migration file to reach the database.
 
 ## UI components
 

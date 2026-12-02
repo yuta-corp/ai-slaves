@@ -31,6 +31,8 @@ export type Turn = {
   id: string
   role: "user" | "assistant"
   text: string
+  /** Id of the persisted message, used to regenerate or replace it. */
+  messageId?: string
   reasoning?: string
   thought?: number
   streaming?: boolean
@@ -215,27 +217,29 @@ export function Conversation({
                         </>
                       ) : (
                         <>
-                          <Collapsible className="flex flex-col gap-2">
-                            <CollapsibleTrigger
-                              className={cn(
-                                "group/thought flex w-fit items-center gap-2 rounded-md text-[13px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                                turn.streaming &&
-                                  !turn.text &&
-                                  "shimmer text-primary"
-                              )}
-                            >
-                              <IconChevronRight
-                                className="size-3.5 transition-transform group-data-[panel-open]/thought:rotate-90"
-                                stroke={2}
-                              />
-                              {turn.thought
-                                ? `Thought for ${turn.thought}s`
-                                : "Thinking…"}
-                            </CollapsibleTrigger>
-                            <CollapsibleContent className="border-l-2 border-muted pl-3.5 text-[13px]/5 text-muted-foreground">
-                              {turn.reasoning}
-                            </CollapsibleContent>
-                          </Collapsible>
+                          {(turn.streaming || turn.reasoning) && (
+                            <Collapsible className="flex flex-col gap-2">
+                              <CollapsibleTrigger
+                                className={cn(
+                                  "group/thought flex w-fit items-center gap-2 rounded-md text-[13px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                                  turn.streaming &&
+                                    !turn.text &&
+                                    "shimmer text-primary"
+                                )}
+                              >
+                                <IconChevronRight
+                                  className="size-3.5 transition-transform group-data-[panel-open]/thought:rotate-90"
+                                  stroke={2}
+                                />
+                                {turn.thought
+                                  ? `Thought for ${turn.thought}s`
+                                  : "Thinking…"}
+                              </CollapsibleTrigger>
+                              <CollapsibleContent className="border-l-2 border-muted pl-3.5 text-[13px]/5 text-muted-foreground">
+                                {turn.reasoning}
+                              </CollapsibleContent>
+                            </Collapsible>
+                          )}
                           {turn.text && (
                             <p className="text-[15px]/6">{turn.text}</p>
                           )}

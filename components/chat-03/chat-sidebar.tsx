@@ -266,11 +266,13 @@ export function ChatSidebar({
             }
           >
             <Avatar className="size-7.5 rounded-lg">
-              <AvatarImage
-                alt={user.name}
-                className="rounded-lg"
-                src={user.avatar}
-              />
+              {user.avatar && (
+                <AvatarImage
+                  alt={user.name}
+                  className="rounded-lg"
+                  src={user.avatar}
+                />
+              )}
               <AvatarFallback className="rounded-lg">
                 {user.name[0]}
               </AvatarFallback>
@@ -296,11 +298,13 @@ export function ChatSidebar({
           >
             <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-2.5">
               <Avatar className="size-8 rounded-lg">
-                <AvatarImage
-                  alt={user.name}
-                  className="rounded-lg"
-                  src={user.avatar}
-                />
+                {user.avatar && (
+                  <AvatarImage
+                    alt={user.name}
+                    className="rounded-lg"
+                    src={user.avatar}
+                  />
+                )}
                 <AvatarFallback className="rounded-lg">
                   {user.name[0]}
                 </AvatarFallback>

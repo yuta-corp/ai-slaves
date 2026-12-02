@@ -14,6 +14,7 @@ export type NimChatRequest = {
 
 export type NimChatResult = {
   content: string
+  reasoning: string | null
   model: string
 }
 
@@ -72,5 +73,9 @@ export async function chatCompletion(
     )
   }
 
-  return { content, model: payload.model ?? request.model }
+  return {
+    content,
+    reasoning: message?.reasoning_content ?? null,
+    model: payload.model ?? request.model,
+  }
 }

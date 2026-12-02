@@ -44,6 +44,7 @@ describe("chatCompletion", () => {
 
     expect(result).toEqual({
       content: "ready",
+      reasoning: null,
       model: "nvidia/nemotron-3-nano-30b-a3b",
     })
 
@@ -80,6 +81,29 @@ describe("chatCompletion", () => {
       model: "meta/llama-3.3-70b-instruct",
       messages: [{ role: "user", content: "hi" }],
     })
+  })
+
+  it("returns the reasoning content when the model exposes it", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockFetch(
+      jsonResponse({
+        choices: [
+          {
+            message: {
+              content: "ready",
+              reasoning_content: "The user wants a single word.",
+            },
+          },
+        ],
+      })
+    )
+
+    const result = await chatCompletion({
+      model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+      messages: [{ role: "user", content: "Say ok" }],
+    })
+
+    expect(result.reasoning).toBe("The user wants a single word.")
   })
 
   it("throws when the api key is missing", async () => {
