@@ -268,6 +268,38 @@ describe.skipIf(!hasDb)("chat api", () => {
     await prisma.conversation.delete({ where: { id: conversationId } })
   })
 
+  it("appends the question when the previous attempt was never stored", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({
+        conversationId,
+        action: "replace",
+        targetMessageId: crypto.randomUUID(),
+        content: "Hello",
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello"],
+      ["ASSISTANT", "Bonjour"],
+    ])
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
   it("keeps nothing when the model call fails", async () => {
     vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
     const fetchMock = vi.fn<
@@ -403,6 +435,50 @@ describe.skipIf(!hasDb)("chat api", () => {
     }
     expect(payload.conversations.map((c) => c.id)).toEqual([conversationId])
     expect(payload.conversations[0].messages).toHaveLength(2)
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("refuses to rename or delete a shared conversation to the link holder", async () => {
+    const { DELETE, PATCH } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await prisma.conversation.create({
+      data: {
+        id: conversationId,
+        clientToken: CLIENT,
+        title: "First",
+        shareToken: "share-token",
+      },
+    })
+
+    const patch = await PATCH(
+      new Request("http://localhost/api/chat", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Chat-Client": OTHER_CLIENT,
+          "X-Chat-Share": "share-token",
+        },
+        body: JSON.stringify({ id: conversationId, title: "Hijacked" }),
+      })
+    )
+    const del = await DELETE(
+      new Request(`http://localhost/api/chat?id=${conversationId}`, {
+        method: "DELETE",
+        headers: {
+          "X-Chat-Client": OTHER_CLIENT,
+          "X-Chat-Share": "share-token",
+        },
+      })
+    )
+
+    expect(patch.status).toBe(404)
+    expect(del.status).toBe(404)
+    expect(
+      await prisma.conversation.findUnique({ where: { id: conversationId } })
+    ).toMatchObject({ title: "First" })
 
     await prisma.conversation.delete({ where: { id: conversationId } })
   })

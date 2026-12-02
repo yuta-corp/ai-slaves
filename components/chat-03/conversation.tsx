@@ -48,6 +48,8 @@ export type Thread = {
   group: "today" | "yesterday" | "week"
   pinned?: boolean
   archived?: boolean
+  /** False for a conversation shared with this browser by somebody else. */
+  owned?: boolean
   turns: Turn[]
 }
 

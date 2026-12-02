@@ -95,7 +95,10 @@ export default function Chat03() {
       }
       const restored = payload.conversations.map(toThread)
       setThreads(restored)
-      setActiveId(restored[0]?.id ?? null)
+      const opened = shared
+        ? payload.conversations.find((c) => c.shareToken === shared)
+        : payload.conversations[0]
+      setActiveId(opened?.id ?? null)
     }
     void load()
     return () => {
@@ -226,7 +229,7 @@ export default function Chat03() {
         : [
             {
               id,
-              title: text.split(" ").slice(0, 5).join(" "),
+              title: text.slice(0, 60),
               preview: text,
               updated: "now",
               group: "today",
@@ -370,10 +373,13 @@ export default function Chat03() {
   }
 
   const remove = async (id: string) => {
-    await fetch(`/api/chat?id=${encodeURIComponent(id)}`, {
+    const response = await fetch(`/api/chat?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
       headers: clientHeaders(),
     })
+    if (!response.ok) {
+      return
+    }
     setThreads((prev) => prev.filter((t) => t.id !== id))
     setActiveId((current) => (current === id ? null : current))
   }
@@ -453,10 +459,11 @@ export default function Chat03() {
             </DropdownMenuContent>
           </DropdownMenu>
           <div className="grow" />
-          {thread && (
+          {thread && thread.owned !== false && (
             <Button
               aria-label="Share thread"
               className="size-7.5 rounded-lg text-muted-foreground"
+              onClick={() => void share(thread.id)}
               size="icon-sm"
               variant="ghost"
             >

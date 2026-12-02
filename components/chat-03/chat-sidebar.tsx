@@ -154,73 +154,75 @@ export function ChatSidebar({
                           <SidebarMenuBadge className="top-1! right-1.5 font-mono text-[11px] font-normal text-muted-foreground/80 group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-aria-expanded/menu-item:opacity-0">
                             {t.updated}
                           </SidebarMenuBadge>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <SidebarMenuAction
-                                  aria-label="Thread actions"
-                                  className="top-1! text-muted-foreground"
-                                  showOnHover
-                                />
-                              }
-                            >
-                              <IconDots className="size-3.5" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="start"
-                              className="w-48 rounded-xl p-1.5"
-                              finalFocus={false}
-                              side="bottom"
-                              sideOffset={6}
-                            >
-                              <DropdownMenuGroup className="flex flex-col gap-0.5">
-                                <DropdownMenuItem
-                                  className={item}
-                                  onClick={() =>
-                                    onUpdate(t.id, { pinned: !t.pinned })
-                                  }
-                                >
-                                  <IconPin stroke={1.8} />
-                                  {t.pinned ? "Unpin" : "Pin"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  className={item}
-                                  onClick={() => {
-                                    setRenameId(t.id)
-                                    setName(t.title)
-                                  }}
-                                >
-                                  <IconPencil stroke={1.8} />
-                                  Rename
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  className={item}
-                                  onClick={() => onShare(t.id)}
-                                >
-                                  <IconShare stroke={1.8} />
-                                  Share
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  className={item}
-                                  onClick={() =>
-                                    onUpdate(t.id, { archived: !t.archived })
-                                  }
-                                >
-                                  <IconArchive stroke={1.8} />
-                                  {t.archived ? "Unarchive" : "Archive"}
-                                </DropdownMenuItem>
-                              </DropdownMenuGroup>
-                              <DropdownMenuSeparator className="my-1" />
-                              <DropdownMenuItem
-                                className={item}
-                                onClick={() => onDelete(t.id)}
-                                variant="destructive"
+                          {t.owned !== false && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <SidebarMenuAction
+                                    aria-label="Thread actions"
+                                    className="top-1! text-muted-foreground"
+                                    showOnHover
+                                  />
+                                }
                               >
-                                <IconTrash stroke={1.8} />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                                <IconDots className="size-3.5" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="start"
+                                className="w-48 rounded-xl p-1.5"
+                                finalFocus={false}
+                                side="bottom"
+                                sideOffset={6}
+                              >
+                                <DropdownMenuGroup className="flex flex-col gap-0.5">
+                                  <DropdownMenuItem
+                                    className={item}
+                                    onClick={() =>
+                                      onUpdate(t.id, { pinned: !t.pinned })
+                                    }
+                                  >
+                                    <IconPin stroke={1.8} />
+                                    {t.pinned ? "Unpin" : "Pin"}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className={item}
+                                    onClick={() => {
+                                      setRenameId(t.id)
+                                      setName(t.title)
+                                    }}
+                                  >
+                                    <IconPencil stroke={1.8} />
+                                    Rename
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className={item}
+                                    onClick={() => onShare(t.id)}
+                                  >
+                                    <IconShare stroke={1.8} />
+                                    Share
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className={item}
+                                    onClick={() =>
+                                      onUpdate(t.id, { archived: !t.archived })
+                                    }
+                                  >
+                                    <IconArchive stroke={1.8} />
+                                    {t.archived ? "Unarchive" : "Archive"}
+                                  </DropdownMenuItem>
+                                </DropdownMenuGroup>
+                                <DropdownMenuSeparator className="my-1" />
+                                <DropdownMenuItem
+                                  className={item}
+                                  onClick={() => onDelete(t.id)}
+                                  variant="destructive"
+                                >
+                                  <IconTrash stroke={1.8} />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                         </>
                       )}
                     </SidebarMenuItem>

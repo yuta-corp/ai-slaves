@@ -37,6 +37,8 @@ describe("toThread", () => {
       pinned: true,
       archived: false,
       updatedAt: now.toISOString(),
+      shareToken: "share-1",
+      owned: true,
       messages: [
         {
           id: "message-1",
@@ -60,6 +62,7 @@ describe("toThread", () => {
       group: "today",
       pinned: true,
       archived: false,
+      owned: true,
     })
     expect(thread.turns).toEqual([
       {

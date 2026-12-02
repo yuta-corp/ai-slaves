@@ -107,6 +107,8 @@ export async function GET(request: Request) {
       pinned: conversation.pinned,
       archived: conversation.archived,
       updatedAt: conversation.updatedAt,
+      shareToken: conversation.shareToken,
+      owned: conversation.clientToken === access.client,
       messages: conversation.messages.reverse(),
     })),
   })
@@ -131,7 +133,9 @@ export async function PATCH(request: Request) {
   const existing = await prisma.conversation.findUnique({
     where: { id: body.id },
   })
-  if (!existing || !canAccess(existing, access)) {
+  // Only the owner changes the conversation: a share token grants reading and
+  // chatting, not renaming or archiving it.
+  if (!existing || existing.clientToken !== access.client) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
   }
 
@@ -258,17 +262,17 @@ export async function POST(request: Request) {
       .map((message) => message.id)
     createUserMessage = false
   } else if (action === "replace") {
-    if (!conversation || !body.targetMessageId) {
-      return Response.json({ error: "nothing to replace" }, { status: 400 })
-    }
-    const targetIndex = messages.findIndex(
-      (message) => message.id === body.targetMessageId
-    )
+    const targetIndex = body.targetMessageId
+      ? messages.findIndex((message) => message.id === body.targetMessageId)
+      : -1
     if (targetIndex === -1) {
-      return Response.json({ error: "message not found" }, { status: 404 })
+      // The question was never stored (the previous attempt failed): keep the
+      // conversation and append the new one.
+      history = messages
+    } else {
+      history = messages.slice(0, targetIndex)
+      staleMessageIds = messages.slice(targetIndex).map((message) => message.id)
     }
-    history = messages.slice(0, targetIndex)
-    staleMessageIds = messages.slice(targetIndex).map((message) => message.id)
   } else {
     if (!question) {
       return Response.json({ error: "content is required" }, { status: 400 })

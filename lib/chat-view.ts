@@ -6,6 +6,8 @@ export type StoredConversation = {
   pinned: boolean
   archived: boolean
   updatedAt: string
+  shareToken: string | null
+  owned: boolean
   messages: {
     id: string
     role: "USER" | "ASSISTANT"
@@ -63,6 +65,7 @@ export function toThread(conversation: StoredConversation): Thread {
     group: groupOf(new Date(conversation.updatedAt)),
     pinned: conversation.pinned,
     archived: conversation.archived,
+    owned: conversation.owned,
     turns,
   }
 }
