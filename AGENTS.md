@@ -40,11 +40,11 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 
 ## Chat API
 
-- `POST /api/chat` is the only entry point: it stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
+- `POST /api/chat` stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
 - The browser owns a secret (`X-Chat-Client` header, `lib/chat-client.ts`): the server scopes every read and write with it, so a client only sees its own conversations.
 - `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`.
 - `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
-- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the client with their last messages.
+- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the client with their last messages. Only the owner updates or deletes a conversation: a share token grants reading and chatting.
 - The user message and its answer are written in one transaction after the model call succeeds: a failed call leaves no orphan row.
 
 ## AI provider
@@ -70,6 +70,12 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 
 - Never hand-write UI components. The user supplies them (shadcn/ui, shadcn space).
 - Add shadcn primitives with `npx shadcn@latest add <name>` — installs into `components/ui`.
+
+## Design
+
+- The palette follows the 60/30/10 rule, in `app/globals.css`: the void (60 %) carries the background, the cards and the sidebar, the ember (30 %) the muted and secondary surfaces, the hot rim (10 %) the primary button, the active states and the focus ring.
+- The colours come from the landing page: `components/landing/black-hole-hero-section.tsx` (the black hole, WebGL). Its three gas colours are the source of the palette: `#8E3A0B` (cool), `#FF9838` (mid), `#FFF3DE` (hot).
+- The dark theme is the default (`components/theme-provider.tsx`); the light one stays available with the `d` hotkey.
 
 ## Git workflow (English only)
 

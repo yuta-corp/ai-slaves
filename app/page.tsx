@@ -1,19 +1,44 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { BlackHoleHeroSection } from "@/components/landing/black-hole-hero-section"
 
+// 60/30/10: the void (the canvas) carries the page, the ember of the disc is
+// the second voice, and the hot cream of the rim is spent on the button.
 export default function Page() {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6 text-center">
-      <div className="flex max-w-md flex-col gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">AI Slaves</h1>
-        <p className="text-muted-foreground">
-          The internal AI platform of Utah Corporation: one workspace for the
-          company AI usage.
-        </p>
+    <main className="relative min-h-svh overflow-hidden bg-black">
+      <BlackHoleHeroSection
+        className="absolute inset-0"
+        exposure={0.95}
+        glow={1.1}
+        maxDpr={1.5}
+        resolution={0.65}
+        scrim="left"
+        scrimStrength={0.8}
+        starBrightness={0.3}
+        steps={260}
+      />
+      <div className="relative z-10 flex min-h-svh flex-col justify-end p-8 md:p-14">
+        <div className="max-w-lg">
+          <p className="text-xs font-medium tracking-[0.3em] text-[#FF9838] uppercase">
+            Utah Corporation
+          </p>
+          <h1 className="mt-5 text-5xl font-semibold tracking-tight text-[#FFF3DE] md:text-6xl">
+            AI Slaves
+          </h1>
+          <p className="mt-4 max-w-md text-base leading-relaxed text-pretty text-[#FFF3DE]/70">
+            The internal AI platform of Utah Corporation: one workspace for
+            every company AI usage.
+          </p>
+          <Button
+            className="mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
+            render={<Link href="/chat" />}
+            size="lg"
+          >
+            Open the chat
+          </Button>
+        </div>
       </div>
-      <Button render={<Link href="/chat" />} size="lg">
-        Open the chat
-      </Button>
     </main>
   )
 }
