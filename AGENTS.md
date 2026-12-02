@@ -53,9 +53,9 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 
 ## Testing
 
-- `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local DB; skipped without `DATABASE_URL`)
-- `pnpm test:e2e` — Playwright (`tests/e2e`); it starts the dev server itself
-- Run one file: `pnpm exec vitest run <file>` or `pnpm exec playwright test <file>`
+- `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local `slaves` database; skipped without `DATABASE_URL`)
+- No end-to-end suite: the UI is covered by unit and integration tests only.
+- Run one file: `pnpm exec vitest run <file>`
 
 ## Deployment
 
