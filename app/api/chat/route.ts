@@ -3,7 +3,7 @@ import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
 import { prisma } from "@/lib/prisma"
 
 const SYSTEM_PROMPT =
-  "You are the assistant of AI Slaves, Utah Corporation's internal AI platform. Answer clearly and concisely."
+  "You are the assistant of AI Slaves, Yuta Corporation's internal AI platform. Answer clearly and concisely."
 
 // The client sends its secret in this header: it scopes every read and write.
 // The share header carries the tokens of the conversations shared with the

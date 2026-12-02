@@ -25,13 +25,13 @@ export default function Page() {
       <div className="relative z-10 flex min-h-svh flex-col justify-end p-8 md:p-14">
         <div className="max-w-lg">
           <p className="text-xs font-medium tracking-[0.3em] text-[#FF9838] uppercase">
-            Utah Corporation
+            Yuta Corporation
           </p>
           <h1 className="mt-5 text-5xl font-semibold tracking-tight text-[#FFF3DE] md:text-6xl">
             AI Slaves
           </h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-pretty text-[#FFF3DE]/70">
-            The internal AI platform of Utah Corporation: one workspace for
+            The internal AI platform of Yuta Corporation: one workspace for
             every company AI usage.
           </p>
           <Link
