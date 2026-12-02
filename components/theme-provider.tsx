@@ -10,7 +10,9 @@ function ThemeProvider({
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="system"
+      // The landing page is a black hole: the dark theme is the brand, the
+      // light one stays available (the "d" hotkey).
+      defaultTheme="dark"
       enableSystem
       disableTransitionOnChange
       {...props}

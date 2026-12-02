@@ -1,0 +1,506 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+const hasDb = Boolean(process.env.DATABASE_URL)
+
+const SYSTEM_PROMPT =
+  "You are the assistant of AI Slaves, Utah Corporation's internal AI platform. Answer clearly and concisely."
+
+const CLIENT = "client-token-a"
+const OTHER_CLIENT = "client-token-b"
+
+function chatRequest(body: unknown, client = CLIENT) {
+  return new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Chat-Client": client },
+    body: JSON.stringify(body),
+  })
+}
+
+function mockNimReply(content: string, reasoning: string | null = null) {
+  const fetchMock = vi.fn<
+    (url: string, init: RequestInit) => Promise<Response>
+  >(
+    async () =>
+      new Response(
+        JSON.stringify({
+          model: "nvidia/nemotron-3.5-bolt-e4b",
+          choices: [{ message: { content, reasoning_content: reasoning } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+  )
+  vi.stubGlobal("fetch", fetchMock)
+  return fetchMock
+}
+
+function sentMessages(fetchMock: ReturnType<typeof mockNimReply>, call = 0) {
+  const request = fetchMock.mock.calls[call]
+  return JSON.parse(request[1].body as string) as {
+    model: string
+    messages: { role: string; content: string }[]
+  }
+}
+
+describe.skipIf(!hasDb)("chat api", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("persists the question and the answer", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const response = await POST(
+      chatRequest({ conversationId: crypto.randomUUID(), content: "Hello" })
+    )
+    expect(response.status).toBe(200)
+
+    const payload = (await response.json()) as {
+      conversationId: string
+      messageId: string
+      userMessageId: string
+      reply: string
+    }
+    expect(payload.reply).toBe("Bonjour")
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: payload.conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello"],
+      ["ASSISTANT", "Bonjour"],
+    ])
+
+    await prisma.conversation.delete({ where: { id: payload.conversationId } })
+  })
+
+  it("keeps the conversation history for the next question", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockNimReply("Again")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const first = (await (
+      await POST(chatRequest({ conversationId, content: "Hello" }))
+    ).json()) as { conversationId: string }
+    await POST(
+      chatRequest({
+        conversationId: first.conversationId,
+        content: "Again",
+      })
+    )
+
+    expect(sentMessages(fetchMock, 1).messages).toEqual([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: "Hello" },
+      { role: "assistant", content: "Again" },
+      { role: "user", content: "Again" },
+    ])
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("uses the model requested by the client", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({
+        conversationId,
+        content: "Hello",
+        model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+      })
+    )
+    expect(response.status).toBe(200)
+    expect(sentMessages(fetchMock).model).toBe(
+      "nvidia/nemotron-3.5-lightning-30b-a3b"
+    )
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("rejects an unknown model", async () => {
+    const { POST } = await import("@/app/api/chat/route")
+
+    const response = await POST(
+      chatRequest({ content: "Hello", model: "not/a-model" })
+    )
+
+    expect(response.status).toBe(400)
+  })
+
+  it("rejects an empty message", async () => {
+    const { POST } = await import("@/app/api/chat/route")
+
+    const response = await POST(chatRequest({ content: "   " }))
+
+    expect(response.status).toBe(400)
+  })
+
+  it("refuses a request without a client token", async () => {
+    const { POST } = await import("@/app/api/chat/route")
+
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: "Hello" }),
+      })
+    )
+
+    expect(response.status).toBe(401)
+  })
+
+  it("refuses a conversation owned by another client", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await POST(chatRequest({ conversationId, content: "Hello" }))
+
+    const response = await POST(
+      chatRequest({ conversationId, content: "Again" }, OTHER_CLIENT)
+    )
+
+    expect(response.status).toBe(404)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: true },
+    })
+    expect(conversation?.messages).toHaveLength(2)
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("regenerates an answer without repeating the question", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockNimReply("Again")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const first = (await (
+      await POST(chatRequest({ conversationId, content: "Hello" }))
+    ).json()) as { messageId: string }
+
+    const response = await POST(
+      chatRequest({
+        conversationId,
+        action: "regenerate",
+        targetMessageId: first.messageId,
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello"],
+      ["ASSISTANT", "Again"],
+    ])
+    expect(sentMessages(fetchMock, 1).messages).toEqual([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: "Hello" },
+    ])
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("drops the edited question and everything after it", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const first = (await (
+      await POST(chatRequest({ conversationId, content: "Hello" }))
+    ).json()) as { userMessageId: string }
+    await POST(chatRequest({ conversationId, content: "Again" }))
+
+    const response = await POST(
+      chatRequest({
+        conversationId,
+        action: "replace",
+        targetMessageId: first.userMessageId,
+        content: "Hello again",
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello again"],
+      ["ASSISTANT", "Bonjour"],
+    ])
+    expect(sentMessages(fetchMock, 2).messages).toEqual([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: "Hello again" },
+    ])
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("appends the question when the previous attempt was never stored", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({
+        conversationId,
+        action: "replace",
+        targetMessageId: crypto.randomUUID(),
+        content: "Hello",
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello"],
+      ["ASSISTANT", "Bonjour"],
+    ])
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("keeps nothing when the model call fails", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = vi.fn<
+      (url: string, init: RequestInit) => Promise<Response>
+    >(
+      async () =>
+        new Response("boom", {
+          status: 500,
+        })
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const before = await prisma.conversation.count()
+    const response = await POST(
+      chatRequest({ conversationId: crypto.randomUUID(), content: "Hello" })
+    )
+
+    expect(response.status).toBe(502)
+    expect(await prisma.conversation.count()).toBe(before)
+  })
+
+  it("lists the conversations of the client only", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { GET, POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await POST(chatRequest({ conversationId, content: "Hello" }))
+    await POST(
+      chatRequest({ conversationId: crypto.randomUUID() }, OTHER_CLIENT)
+    )
+
+    const response = await GET(
+      new Request("http://localhost/api/chat", {
+        headers: { "X-Chat-Client": CLIENT },
+      })
+    )
+    const payload = (await response.json()) as {
+      conversations: { id: string; title: string }[]
+    }
+
+    expect(payload.conversations.map((c) => c.id)).toContain(conversationId)
+    expect(payload.conversations.map((c) => c.id)).not.toContain(
+      (
+        await prisma.conversation.findFirst({
+          where: { clientToken: OTHER_CLIENT },
+          select: { id: true },
+        })
+      )?.id
+    )
+
+    await prisma.conversation.deleteMany({
+      where: { clientToken: { in: [CLIENT, OTHER_CLIENT] } },
+    })
+  })
+
+  it("updates the title, the pin and the archive flags", async () => {
+    const { PATCH } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await prisma.conversation.create({
+      data: { id: conversationId, clientToken: CLIENT, title: "First" },
+    })
+
+    const response = await PATCH(
+      new Request("http://localhost/api/chat", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Chat-Client": CLIENT,
+        },
+        body: JSON.stringify({
+          id: conversationId,
+          title: "Renamed",
+          pinned: true,
+          archived: true,
+        }),
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+    })
+    expect(conversation).toMatchObject({
+      title: "Renamed",
+      pinned: true,
+      archived: true,
+    })
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("shares a conversation with a link and gives access to the holder", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { GET, PATCH, POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await POST(chatRequest({ conversationId, content: "Hello" }))
+
+    const patch = await PATCH(
+      new Request("http://localhost/api/chat", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Chat-Client": CLIENT,
+        },
+        body: JSON.stringify({ id: conversationId, share: true }),
+      })
+    )
+    const { shareToken } = (await patch.json()) as { shareToken: string }
+    expect(shareToken).not.toBe("")
+
+    const shared = await GET(
+      new Request("http://localhost/api/chat", {
+        headers: {
+          "X-Chat-Client": OTHER_CLIENT,
+          "X-Chat-Share": shareToken,
+        },
+      })
+    )
+    const payload = (await shared.json()) as {
+      conversations: { id: string; messages: unknown[] }[]
+    }
+    expect(payload.conversations.map((c) => c.id)).toEqual([conversationId])
+    expect(payload.conversations[0].messages).toHaveLength(2)
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("refuses to rename or delete a shared conversation to the link holder", async () => {
+    const { DELETE, PATCH } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await prisma.conversation.create({
+      data: {
+        id: conversationId,
+        clientToken: CLIENT,
+        title: "First",
+        shareToken: "share-token",
+      },
+    })
+
+    const patch = await PATCH(
+      new Request("http://localhost/api/chat", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Chat-Client": OTHER_CLIENT,
+          "X-Chat-Share": "share-token",
+        },
+        body: JSON.stringify({ id: conversationId, title: "Hijacked" }),
+      })
+    )
+    const del = await DELETE(
+      new Request(`http://localhost/api/chat?id=${conversationId}`, {
+        method: "DELETE",
+        headers: {
+          "X-Chat-Client": OTHER_CLIENT,
+          "X-Chat-Share": "share-token",
+        },
+      })
+    )
+
+    expect(patch.status).toBe(404)
+    expect(del.status).toBe(404)
+    expect(
+      await prisma.conversation.findUnique({ where: { id: conversationId } })
+    ).toMatchObject({ title: "First" })
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("deletes a conversation of the client", async () => {
+    const { DELETE } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await prisma.conversation.create({
+      data: { id: conversationId, clientToken: CLIENT, title: "First" },
+    })
+
+    const response = await DELETE(
+      new Request(`http://localhost/api/chat?id=${conversationId}`, {
+        method: "DELETE",
+        headers: { "X-Chat-Client": CLIENT },
+      })
+    )
+    expect(response.status).toBe(200)
+    expect(
+      await prisma.conversation.findUnique({ where: { id: conversationId } })
+    ).toBeNull()
+  })
+})
