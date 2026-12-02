@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/button"
 import { BlackHoleHeroSection } from "@/components/landing/black-hole-hero-section"
 
 // 60/30/10: the void (the canvas) carries the page, the ember of the disc is
@@ -7,17 +8,20 @@ import { BlackHoleHeroSection } from "@/components/landing/black-hole-hero-secti
 export default function Page() {
   return (
     <main className="relative min-h-svh overflow-hidden bg-black">
-      <BlackHoleHeroSection
-        className="absolute inset-0"
-        exposure={0.95}
-        glow={1.1}
-        maxDpr={1.5}
-        resolution={0.65}
-        scrim="left"
-        scrimStrength={0.8}
-        starBrightness={0.3}
-        steps={260}
-      />
+      {/* The hero host carries its own `relative`, so it needs an absolute
+          wrapper to cover the page instead of collapsing to zero height. */}
+      <div className="absolute inset-0">
+        <BlackHoleHeroSection
+          exposure={0.95}
+          glow={1.1}
+          maxDpr={1.5}
+          resolution={0.65}
+          scrim="left"
+          scrimStrength={0.8}
+          starBrightness={0.3}
+          steps={260}
+        />
+      </div>
       <div className="relative z-10 flex min-h-svh flex-col justify-end p-8 md:p-14">
         <div className="max-w-lg">
           <p className="text-xs font-medium tracking-[0.3em] text-[#FF9838] uppercase">
@@ -30,13 +34,15 @@ export default function Page() {
             The internal AI platform of Utah Corporation: one workspace for
             every company AI usage.
           </p>
-          <Button
-            className="mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
-            render={<Link href="/chat" />}
-            size="lg"
+          <Link
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
+            )}
+            href="/chat"
           >
             Open the chat
-          </Button>
+          </Link>
         </div>
       </div>
     </main>

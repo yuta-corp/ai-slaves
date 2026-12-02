@@ -20,7 +20,10 @@ export function getShareTokens(): string[] {
     return []
   }
   try {
-    return JSON.parse(stored) as string[]
+    const parsed: unknown = JSON.parse(stored)
+    return Array.isArray(parsed)
+      ? parsed.filter((t) => typeof t === "string")
+      : []
   } catch {
     return []
   }
