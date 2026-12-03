@@ -38,13 +38,19 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - `pnpm db:migrate` (prisma migrate dev), `pnpm db:generate`, `pnpm db:deploy` (prisma migrate deploy), `pnpm db:studio`. Client is generated on install into `lib/generated/prisma` (gitignored).
 - Hosted database (Neon) runs the same migrations: the Vercel build runs `prisma migrate deploy` before `next build` (`vercel-build` script).
 
+## Authentication
+
+- Better Auth owns the sessions: the users live in our own `User` table (`prisma/schema.prisma`), there is no external service to synchronize with.
+- `lib/auth.ts` configures it (Prisma adapter, email and password without verification, dynamic base URL for the previews); the routes are mounted on `/api/auth/[...all]`; the browser client is `lib/auth-client.ts`.
+- `proxy.ts` (Next.js 16) protects every page but the landing page and the authentication pages: it checks the session cookie and redirects to `/sign-in`. The API validates the session itself and answers 401.
+
 ## Chat API
 
 - `POST /api/chat` stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
-- The browser owns a secret (`X-Chat-Client` header, `lib/chat-client.ts`): the server scopes every read and write with it, so a client only sees its own conversations.
+- The signed-in user scopes every read and write (`Conversation.userId`): a user only sees their own conversations.
 - `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`.
 - `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
-- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the client with their last messages. Only the owner updates or deletes a conversation: a share token grants reading and chatting.
+- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the user with their last messages. Only the owner updates or deletes a conversation: a share token grants reading and chatting.
 - The user message and its answer are written in one transaction after the model call succeeds: a failed call leaves no orphan row.
 
 ## AI provider

@@ -1,14 +1,14 @@
 import { chatCompletion } from "@/lib/nim"
 import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
 import { prisma } from "@/lib/prisma"
+import { auth } from "@/lib/auth"
 
 const SYSTEM_PROMPT =
   "You are the assistant of AI Slaves, Yuta Corporation's internal AI platform. Answer clearly and concisely."
 
-// The client sends its secret in this header: it scopes every read and write.
-// The share header carries the tokens of the conversations shared with the
-// client, it grants access to those conversations only.
-const CLIENT_HEADER = "x-chat-client"
+// The signed-in user scopes every read and write. The share header carries
+// the tokens of the conversations shared with the user, it grants access to
+// those conversations only.
 const SHARE_HEADER = "x-chat-share"
 
 // Bound on the context sent to the model and on the history returned to the
@@ -41,7 +41,7 @@ type StoredMessage = {
 
 type ConversationRow = {
   id: string
-  clientToken: string
+  userId: string
   shareToken: string | null
 }
 
@@ -58,9 +58,15 @@ function toNimMessage(message: StoredMessage) {
   }
 }
 
-function credentials(request: Request) {
+type Access = {
+  userId: string | null
+  shares: string[]
+}
+
+async function sessionAccess(request: Request): Promise<Access> {
+  const session = await auth.api.getSession({ headers: request.headers })
   return {
-    client: request.headers.get(CLIENT_HEADER)?.trim() || null,
+    userId: session?.user.id ?? null,
     shares: (request.headers.get(SHARE_HEADER) ?? "")
       .split(",")
       .map((token) => token.trim())
@@ -68,27 +74,24 @@ function credentials(request: Request) {
   }
 }
 
-function canAccess(
-  conversation: ConversationRow,
-  access: ReturnType<typeof credentials>
-) {
+function canAccess(conversation: ConversationRow, access: Access) {
   return (
-    conversation.clientToken === access.client ||
+    conversation.userId === access.userId ||
     (conversation.shareToken !== null &&
       access.shares.includes(conversation.shareToken))
   )
 }
 
 export async function GET(request: Request) {
-  const access = credentials(request)
-  if (!access.client) {
-    return Response.json({ error: "missing client token" }, { status: 401 })
+  const access = await sessionAccess(request)
+  if (!access.userId) {
+    return Response.json({ error: "not signed in" }, { status: 401 })
   }
 
   const conversations = await prisma.conversation.findMany({
     where: {
       OR: [
-        { clientToken: access.client },
+        { userId: access.userId },
         ...(access.shares.length > 0
           ? [{ shareToken: { in: access.shares } }]
           : []),
@@ -108,16 +111,16 @@ export async function GET(request: Request) {
       archived: conversation.archived,
       updatedAt: conversation.updatedAt,
       shareToken: conversation.shareToken,
-      owned: conversation.clientToken === access.client,
+      owned: conversation.userId === access.userId,
       messages: conversation.messages.reverse(),
     })),
   })
 }
 
 export async function PATCH(request: Request) {
-  const access = credentials(request)
-  if (!access.client) {
-    return Response.json({ error: "missing client token" }, { status: 401 })
+  const access = await sessionAccess(request)
+  if (!access.userId) {
+    return Response.json({ error: "not signed in" }, { status: 401 })
   }
 
   let body: UpdateBody
@@ -135,7 +138,7 @@ export async function PATCH(request: Request) {
   })
   // Only the owner changes the conversation: a share token grants reading and
   // chatting, not renaming or archiving it.
-  if (!existing || existing.clientToken !== access.client) {
+  if (!existing || existing.userId !== access.userId) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
   }
 
@@ -163,9 +166,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const access = credentials(request)
-  if (!access.client) {
-    return Response.json({ error: "missing client token" }, { status: 401 })
+  const access = await sessionAccess(request)
+  if (!access.userId) {
+    return Response.json({ error: "not signed in" }, { status: 401 })
   }
   const conversationId = new URL(request.url).searchParams.get("id")
   if (!conversationId) {
@@ -174,7 +177,7 @@ export async function DELETE(request: Request) {
 
   // Only the owner can delete a conversation.
   const deleted = await prisma.conversation.deleteMany({
-    where: { id: conversationId, clientToken: access.client },
+    where: { id: conversationId, userId: access.userId },
   })
   if (deleted.count === 0) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
@@ -184,10 +187,10 @@ export async function DELETE(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const access = credentials(request)
-  const client = access.client
-  if (!client) {
-    return Response.json({ error: "missing client token" }, { status: 401 })
+  const access = await sessionAccess(request)
+  const userId = access.userId
+  if (!userId) {
+    return Response.json({ error: "not signed in" }, { status: 401 })
   }
 
   let body: ChatRequestBody
@@ -222,7 +225,7 @@ export async function POST(request: Request) {
     : null
 
   // An unknown id is a conversation the client creates on the fly (it picks
-  // the id); an existing one must belong to the client.
+  // the id); an existing one must belong to the user or be shared with them.
   if (conversation && !canAccess(conversation, access)) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
   }
@@ -319,7 +322,7 @@ export async function POST(request: Request) {
         (await tx.conversation.create({
           data: {
             id: conversationId || undefined,
-            clientToken: client,
+            userId,
             title: question.slice(0, 60),
           },
         }))
