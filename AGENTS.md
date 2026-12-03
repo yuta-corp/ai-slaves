@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # AI Slaves
 
-Internal AI platform for Utah Corporation: one workspace that centralizes all company AI usage and orchestrates a hierarchy of agents (human → manager → project manager / full-stack / backend devs…) acting through internal connectors (mail, calendar, GitHub, social posts, Jira). Jira tickets are the source of truth for project work.
+Internal AI platform for Yuta Corporation: one workspace that centralizes all company AI usage and orchestrates a hierarchy of agents (human → manager → project manager / full-stack / backend devs…) acting through internal connectors (mail, calendar, GitHub, social posts, Jira). Jira tickets are the source of truth for project work.
 
 ## Stack
 

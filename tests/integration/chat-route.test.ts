@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 const hasDb = Boolean(process.env.DATABASE_URL)
 
 const SYSTEM_PROMPT =
-  "You are the assistant of AI Slaves, Utah Corporation's internal AI platform. Answer clearly and concisely."
+  "You are the assistant of AI Slaves, Yuta Corporation's internal AI platform. Answer clearly and concisely."
 
 const CLIENT = "client-token-a"
 const OTHER_CLIENT = "client-token-b"
