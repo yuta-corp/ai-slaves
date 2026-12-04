@@ -362,7 +362,7 @@ export async function POST(request: Request) {
   try {
     const sources = body.search ? await webSources(question) : ""
     const systemPrompt = sources
-      ? `${OPENUI_SYSTEM_PROMPT}\n\n## Web search results\n\n${sources}\n\nUse these sources when they are relevant and cite them with their URL.`
+      ? `${OPENUI_SYSTEM_PROMPT}\n\n## Web search results\n\n${sources}\n\nUse these sources when they are relevant. Cite every source you use: add a Button with @OpenUrl("the url of the source") for it.`
       : OPENUI_SYSTEM_PROMPT
     const context = [
       ...history.map(toNimMessage),
