@@ -8,6 +8,7 @@ import {
 } from "@tabler/icons-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import type { ActionEvent } from "@openuidev/react-lang"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -211,8 +212,8 @@ export default function Chat03() {
     }
   }
 
-  const send = () => {
-    const text = draft.trim()
+  const send = (message?: string) => {
+    const text = (message ?? draft).trim()
     if (!text) {
       return
     }
@@ -275,6 +276,21 @@ export default function Chat03() {
       targetMessageId: replacement,
       userMessageId,
     })
+  }
+
+  // A click in a generated answer: the chat asks the model again, or opens
+  // the link the answer carries.
+  const onAction = (event: ActionEvent) => {
+    if (event.type === "open_url") {
+      const url = String(event.params?.url ?? "")
+      if (url) {
+        window.open(url, "_blank", "noopener,noreferrer")
+      }
+      return
+    }
+    if (event.type === "continue_conversation") {
+      send(event.humanFriendlyMessage)
+    }
   }
 
   const retry = (turnId: string, next?: string) => {
@@ -528,6 +544,7 @@ export default function Chat03() {
 
         <Conversation
           altModel={modelLabel(altModel)}
+          onAction={onAction}
           onEdit={edit}
           onOpen={setActiveId}
           onRetry={retry}

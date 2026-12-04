@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatUpdated, groupOf, toThread } from "@/lib/chat-view"
+import { formatUpdated, groupOf, previewOf, toThread } from "@/lib/chat-view"
 
 const now = new Date()
 
@@ -80,5 +80,19 @@ describe("toThread", () => {
         day: "today",
       },
     ])
+  })
+})
+
+describe("previewOf", () => {
+  it("shows the text of a generated answer, not its code", () => {
+    expect(
+      previewOf(
+        'root = Stack([TextContent("Yuta Corporation Quarterly Sales")])'
+      )
+    ).toBe("Yuta Corporation Quarterly Sales")
+  })
+
+  it("keeps a plain answer as it is", () => {
+    expect(previewOf("Bonjour")).toBe("Bonjour")
   })
 })

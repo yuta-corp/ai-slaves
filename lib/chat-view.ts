@@ -54,13 +54,23 @@ export function toTurn(message: StoredConversation["messages"][number]): Turn {
   }
 }
 
+// The answers are OpenUI programs: the sidebar shows the first text they
+// carry instead of the code.
+export function previewOf(text: string) {
+  const match = text.match(/TextContent\(\s*"((?:[^"\\]|\\.)*)"/)
+  if (match) {
+    return match[1].replace(/\\"/g, '"')
+  }
+  return text.slice(0, 80)
+}
+
 export function toThread(conversation: StoredConversation): Thread {
   const turns = conversation.messages.map(toTurn)
   const last = turns[turns.length - 1]
   return {
     id: conversation.id,
     title: conversation.title,
-    preview: last?.text ?? "",
+    preview: last ? previewOf(last.text) : "",
     updated: formatUpdated(new Date(conversation.updatedAt)),
     group: groupOf(new Date(conversation.updatedAt)),
     pinned: conversation.pinned,

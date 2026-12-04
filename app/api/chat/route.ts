@@ -3,9 +3,7 @@ import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { canChat } from "@/lib/roles"
-
-const SYSTEM_PROMPT =
-  "You are the assistant of AI Slaves, Yuta Corporation's internal AI platform. Answer clearly and concisely."
+import { OPENUI_SYSTEM_PROMPT } from "@/lib/openui-prompt"
 
 // The signed-in user scopes every read and write. The share header carries
 // the tokens of the conversations shared with the user, it grants access to
@@ -357,7 +355,7 @@ export async function POST(request: Request) {
       model: model.id,
       maxTokens: model.maxTokens,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: OPENUI_SYSTEM_PROMPT },
         ...context.slice(-MAX_CONTEXT_MESSAGES),
       ],
     })

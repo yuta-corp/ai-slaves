@@ -62,6 +62,14 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - `NVIDIA_NIM_API_KEY` (nvapi-…) lives in `.env`; model ids are `publisher/model` and each agent stores its own in `Agent.model`.
 - Chat models offered in the UI are listed in `lib/nim-models.ts` (verified against the catalogue); the picker sends the chosen id to `POST /api/chat`, which persists the exchange in Postgres.
 
+## Generative UI (OpenUI)
+
+- The answers are OpenUI programs: the model writes a program, the browser draws it with the same component library (`@openuidev/react-ui`).
+- `lib/openui-prompt.ts` builds the system prompt from `lib/openui.spec.json` (the description of the library given to the model). The spec is committed: the server must not import the React components. Regenerate it with `pnpm dlx @openuidev/cli@latest generate lib/openui.tsx --spec --out lib/openui.spec.json`.
+- `components/chat-03/openui-message.tsx` renders the answer with `Renderer`; an answer that is not a program stays plain text.
+- The OpenUI Gateway is not used: NVIDIA NIM stays the only model provider.
+- The OpenUI styles are imported in `app/globals.css` and follow the theme of the application (`data-openui-theme`).
+
 ## Testing
 
 - `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local `slaves` database; skipped without `DATABASE_URL`)

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { OPENUI_SYSTEM_PROMPT } from "@/lib/openui-prompt"
+
 const hasDb = Boolean(process.env.DATABASE_URL)
 
-const SYSTEM_PROMPT =
-  "You are the assistant of AI Slaves, Yuta Corporation's internal AI platform. Answer clearly and concisely."
+const SYSTEM_PROMPT = OPENUI_SYSTEM_PROMPT
 
 const USER = "user-a"
 const OTHER_USER = "user-b"
