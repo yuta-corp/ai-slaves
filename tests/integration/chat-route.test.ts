@@ -461,15 +461,104 @@ describe.skipIf(!hasDb)("chat api", () => {
 
     session.userId = OTHER_USER
     const shared = await GET(
-      new Request("http://localhost/api/chat", {
+      new Request(`http://localhost/api/chat?share=${shareToken}`, {
         headers: { "X-Chat-Share": shareToken },
       })
     )
     const payload = (await shared.json()) as {
-      conversations: { id: string; messages: unknown[] }[]
+      conversations: {
+        id: string
+        messages: unknown[]
+        shareToken: string | null
+      }[]
+      opened: string | null
     }
     expect(payload.conversations.map((c) => c.id)).toEqual([conversationId])
     expect(payload.conversations[0].messages).toHaveLength(2)
+    // The token stays with the owner: the holder of the link cannot pass it
+    // on.
+    expect(payload.conversations[0].shareToken).toBeNull()
+    expect(payload.opened).toBe(conversationId)
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("stops a shared link when the owner revokes the share", async () => {
+    const { GET, PATCH } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    await prisma.conversation.create({
+      data: {
+        id: conversationId,
+        userId: USER,
+        title: "First",
+        shareToken: "share-token",
+      },
+    })
+
+    const revoke = await PATCH(
+      new Request("http://localhost/api/chat", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: conversationId, share: false }),
+      })
+    )
+    expect(revoke.status).toBe(200)
+
+    session.userId = OTHER_USER
+    const shared = await GET(
+      new Request("http://localhost/api/chat?share=share-token", {
+        headers: { "X-Chat-Share": "share-token" },
+      })
+    )
+    const payload = (await shared.json()) as {
+      conversations: unknown[]
+      opened: string | null
+    }
+    expect(payload.conversations).toEqual([])
+    expect(payload.opened).toBeNull()
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("refuses to rewrite the history of a shared conversation", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const first = (await (
+      await POST(chatRequest({ conversationId, content: "Hello" }))
+    ).json()) as { userMessageId: string }
+
+    session.userId = OTHER_USER
+    const replace = await POST(
+      chatRequest({
+        conversationId,
+        action: "replace",
+        targetMessageId: first.userMessageId,
+        content: "Hijacked",
+      })
+    )
+    const regenerate = await POST(
+      chatRequest({
+        conversationId,
+        action: "regenerate",
+        targetMessageId: first.userMessageId,
+      })
+    )
+
+    expect(replace.status).toBe(404)
+    expect(regenerate.status).toBe(404)
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: true },
+    })
+    expect(conversation?.messages).toHaveLength(2)
 
     await prisma.conversation.delete({ where: { id: conversationId } })
   })

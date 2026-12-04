@@ -53,7 +53,7 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - The signed-in user scopes every read and write (`Conversation.userId`): a user only sees their own conversations.
 - `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`. The token stays with the owner: the API never hands it to a recipient, and the owner revokes it with `PATCH {share: false}`.
 - `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
-- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the user with their last messages. Only the owner updates or deletes a conversation: a share token grants reading and chatting.
+- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the user with their last messages. `GET /api/chat?share=<token>` also answers with the id of the conversation the link points to (`opened`). Only the owner updates or deletes a conversation: a share token grants reading and chatting.
 - The user message and its answer are written in one transaction after the model call succeeds: a failed call leaves no orphan row.
 
 ## AI provider

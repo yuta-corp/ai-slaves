@@ -130,7 +130,15 @@ export async function GET(request: Request) {
     },
   })
 
+  // The client asks for the conversation a share link points to: the token
+  // stays with its owner, the answer is the id of the conversation.
+  const requested = new URL(request.url).searchParams.get("share")
+  const opened = requested
+    ? (conversations.find((c) => c.shareToken === requested)?.id ?? null)
+    : null
+
   return Response.json({
+    opened,
     conversations: conversations.map((conversation) => {
       const owned = conversation.userId === grant.userId
       return {
@@ -143,7 +151,6 @@ export async function GET(request: Request) {
         // recipient must not be able to pass it on.
         shareToken: owned ? conversation.shareToken : null,
         owned,
-        shared: !owned,
         messages: conversation.messages.reverse(),
       }
     }),
@@ -267,6 +274,16 @@ export async function POST(request: Request) {
   // An unknown id is a conversation the client creates on the fly (it picks
   // the id); an existing one must belong to the user or be shared with them.
   if (conversation && !canAccess(conversation, access)) {
+    return Response.json({ error: "conversation not found" }, { status: 404 })
+  }
+
+  // A share link grants reading and chatting, never rewriting the history of
+  // the owner.
+  if (
+    conversation &&
+    (action === "replace" || action === "regenerate") &&
+    conversation.userId !== grant.userId
+  ) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
   }
 

@@ -8,8 +8,6 @@ export type StoredConversation = {
   updatedAt: string
   shareToken: string | null
   owned: boolean
-  /** True when the conversation is reachable through a share token. */
-  shared: boolean
   messages: {
     id: string
     role: "USER" | "ASSISTANT"

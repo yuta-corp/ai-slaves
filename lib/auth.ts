@@ -17,11 +17,16 @@ function adminEmails() {
 // waits for an administrator. When no administrator email is configured, the
 // first account opens the platform.
 async function roleForSignUp(email: string): Promise<UserRole> {
-  if (adminEmails().includes(email.toLowerCase())) {
+  const admins = adminEmails()
+  if (admins.includes(email.toLowerCase())) {
     return "ADMIN"
   }
-  const admins = await prisma.user.count({ where: { role: "ADMIN" } })
-  return admins === 0 ? "ADMIN" : "PENDING"
+  // A configured administrator owns the role: nobody else opens the platform.
+  if (admins.length > 0) {
+    return "PENDING"
+  }
+  const existing = await prisma.user.count({ where: { role: "ADMIN" } })
+  return existing === 0 ? "ADMIN" : "PENDING"
 }
 
 // The users live in our own database: the sessions, the accounts and the

@@ -4,7 +4,6 @@ import { redirect } from "next/navigation"
 import { UserRoles } from "@/components/admin/user-roles"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import type { UserRole } from "@/lib/roles"
 
 export default async function AdminUsersPage() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -33,7 +32,7 @@ export default async function AdminUsersPage() {
           id: user.id,
           name: user.name,
           email: user.email,
-          role: user.role as UserRole,
+          role: user.role,
           createdAt: user.createdAt.toISOString(),
         }))}
       />

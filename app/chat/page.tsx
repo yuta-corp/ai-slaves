@@ -104,7 +104,10 @@ export default function Chat03() {
       window.history.replaceState(null, "", "/chat")
     }
     const load = async () => {
-      const response = await fetch("/api/chat", { headers: chatHeaders() })
+      const response = await fetch(
+        shared ? `/api/chat?share=${encodeURIComponent(shared)}` : "/api/chat",
+        { headers: chatHeaders() }
+      )
       if (refused(response)) {
         return
       }
@@ -113,16 +116,14 @@ export default function Chat03() {
       }
       const payload = (await response.json()) as {
         conversations: StoredConversation[]
+        opened: string | null
       }
       if (cancelled) {
         return
       }
       const restored = payload.conversations.map(toThread)
       setThreads(restored)
-      const opened = shared
-        ? payload.conversations.find((c) => c.shared)
-        : payload.conversations[0]
-      setActiveId(opened?.id ?? null)
+      setActiveId(payload.opened ?? payload.conversations[0]?.id ?? null)
     }
     void load()
     return () => {

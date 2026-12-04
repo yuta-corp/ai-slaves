@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 const hasDb = Boolean(process.env.DATABASE_URL)
 
@@ -44,6 +44,7 @@ describe.skipIf(!hasDb)("chat api session", () => {
   }
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
     if (emails.length === 0) {
       return
     }
@@ -65,6 +66,24 @@ describe.skipIf(!hasDb)("chat api session", () => {
     const response = await GET(chatRequest(cookie))
 
     expect(response.status).toBe(200)
+  }, 20_000)
+
+  it("gives the role of the policy at the sign-up", async () => {
+    const { prisma } = await import("@/lib/prisma")
+    const adminEmail = `admin-${crypto.randomUUID()}@example.com`
+    const memberEmail = `member-${crypto.randomUUID()}@example.com`
+    emails.push(adminEmail, memberEmail)
+    vi.stubEnv("ADMIN_EMAILS", adminEmail)
+
+    await signUp(adminEmail)
+    await signUp(memberEmail)
+
+    const admin = await prisma.user.findUnique({ where: { email: adminEmail } })
+    const member = await prisma.user.findUnique({
+      where: { email: memberEmail },
+    })
+    expect(admin?.role).toBe("ADMIN")
+    expect(member?.role).toBe("PENDING")
   }, 20_000)
 
   it("refuses a forged cookie", async () => {

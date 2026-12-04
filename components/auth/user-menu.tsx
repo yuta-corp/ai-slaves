@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
-import { cn } from "@/lib/utils"
 
 export function UserMenu() {
   const router = useRouter()
@@ -28,7 +27,7 @@ export function UserMenu() {
       </span>
       {session.user.role === "ADMIN" && (
         <Link
-          className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
+          className={buttonVariants({ size: "sm", variant: "ghost" })}
           href="/admin/users"
         >
           Members

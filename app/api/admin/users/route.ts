@@ -4,13 +4,13 @@ import { isUserRole } from "@/lib/roles"
 
 // Only an administrator reaches the accounts: the sign-up is open to
 // everybody, the role is what opens the platform.
-async function isAdmin(request: Request) {
+async function adminSession(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers })
-  return session?.user.role === "ADMIN"
+  return session?.user.role === "ADMIN" ? session : null
 }
 
 export async function GET(request: Request) {
-  if (!(await isAdmin(request))) {
+  if (!(await adminSession(request))) {
     return Response.json({ error: "not allowed" }, { status: 403 })
   }
 
@@ -31,7 +31,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isAdmin(request))) {
+  const session = await adminSession(request)
+  if (!session) {
     return Response.json({ error: "not allowed" }, { status: 403 })
   }
 
@@ -48,20 +49,21 @@ export async function PATCH(request: Request) {
     )
   }
 
-  const session = await auth.api.getSession({ headers: request.headers })
   // An administrator cannot demote themselves: they would lock the platform.
-  if (session && session.user.id === body.id && body.role !== "ADMIN") {
+  if (session.user.id === body.id && body.role !== "ADMIN") {
     return Response.json(
       { error: "you cannot demote yourself" },
       { status: 400 }
     )
   }
 
-  const user = await prisma.user.update({
+  const updated = await prisma.user.updateMany({
     where: { id: body.id },
     data: { role: body.role },
-    select: { id: true, role: true },
   })
+  if (updated.count === 0) {
+    return Response.json({ error: "user not found" }, { status: 404 })
+  }
 
-  return Response.json(user)
+  return Response.json({ id: body.id, role: body.role })
 }
