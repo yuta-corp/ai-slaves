@@ -272,7 +272,11 @@ export default function Chat03() {
           ]
     )
     setActiveId(id)
-    setDraft("")
+    // A question that comes from a click in a generated answer does not
+    // touch what the user is writing.
+    if (message === undefined) {
+      setDraft("")
+    }
     setAttachment(null)
     setPendingReplace(null)
     void ask(text, id, replyId, {

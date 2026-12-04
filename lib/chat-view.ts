@@ -60,7 +60,11 @@ export function previewOf(text: string) {
   if (!/^\s*root\s*=/m.test(text)) {
     return text.slice(0, 80)
   }
-  const label = text.match(/"((?:[^"\\]|\\.)*)"/)
+  // The title of the program comes first; any other string is a fallback.
+  const title = text.match(
+    /(?:TextContent|CardHeader|InlineHeader)\(\s*"((?:[^"\\]|\\.)*)"/
+  )
+  const label = title ?? text.match(/"((?:[^"\\]|\\.)*)"/)
   return label ? label[1].replace(/\\"/g, '"') : text.slice(0, 80)
 }
 

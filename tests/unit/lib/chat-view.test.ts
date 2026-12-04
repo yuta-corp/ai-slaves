@@ -96,6 +96,14 @@ describe("previewOf", () => {
     expect(previewOf('root = Stack([CardHeader("Sales")])')).toBe("Sales")
   })
 
+  it("prefers the title over another string of the program", () => {
+    expect(
+      previewOf(
+        'root = Stack([Icon("circle-dollar-sign"), TextContent("Sales")])'
+      )
+    ).toBe("Sales")
+  })
+
   it("keeps a plain answer as it is", () => {
     expect(previewOf("Bonjour")).toBe("Bonjour")
   })

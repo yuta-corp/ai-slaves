@@ -20,7 +20,7 @@ describe("OPENUI_SYSTEM_PROMPT", () => {
       "utf8"
     )
 
-    expect(source).not.toMatch(/from "@openuidev\/react-ui"/)
+    expect(source).not.toMatch(/from\s+["']@openuidev\/react-ui["']/)
     expect(source).toContain("@openuidev/react-ui/genui-lib/prompt-options")
   })
 })

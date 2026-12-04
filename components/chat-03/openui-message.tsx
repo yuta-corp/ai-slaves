@@ -15,10 +15,10 @@ type Props = {
 const isProgram = (text: string) => /^\s*root\s*=/m.test(text)
 
 export function OpenUIMessage({ text, onAction }: Props) {
-  const [broken, setBroken] = useState(false)
+  // The program the library could not draw: another answer gets a new try.
+  const [failed, setFailed] = useState<string | null>(null)
 
-  // A program the library cannot draw stays readable as text.
-  if (!isProgram(text) || broken) {
+  if (!isProgram(text) || failed === text) {
     return <p className="text-[15px]/6">{text}</p>
   }
 
@@ -26,7 +26,13 @@ export function OpenUIMessage({ text, onAction }: Props) {
     <Renderer
       library={library}
       onAction={onAction}
-      onError={() => setBroken(true)}
+      // The program is drawn as long as it has a root: a broken prop only
+      // drops the component it belongs to.
+      onParseResult={(result) => {
+        if (result && !result.root) {
+          setFailed(text)
+        }
+      }}
       response={text}
     />
   )
