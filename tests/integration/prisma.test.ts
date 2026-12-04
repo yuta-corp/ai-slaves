@@ -14,7 +14,7 @@ describe.skipIf(!canConnect)("prisma", () => {
     const { prisma } = await import("@/lib/prisma")
 
     const created = await prisma.user.create({
-      data: { email, name: "Test User" },
+      data: { id: crypto.randomUUID(), email, name: "Test User" },
     })
     const found = await prisma.user.findUnique({ where: { email } })
 

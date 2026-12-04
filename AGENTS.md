@@ -38,13 +38,22 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - `pnpm db:migrate` (prisma migrate dev), `pnpm db:generate`, `pnpm db:deploy` (prisma migrate deploy), `pnpm db:studio`. Client is generated on install into `lib/generated/prisma` (gitignored).
 - Hosted database (Neon) runs the same migrations: the Vercel build runs `prisma migrate deploy` before `next build` (`vercel-build` script).
 
+## Authentication
+
+- Better Auth owns the sessions: the users live in our own `User` table (`prisma/schema.prisma`), there is no external service to synchronize with.
+- `lib/auth.ts` configures it (Prisma adapter, email and password without verification, dynamic base URL for the previews); the routes are mounted on `/api/auth/[...all]`; the browser client is `lib/auth-client.ts`.
+- `proxy.ts` (Next.js 16) protects every page but the landing page and the authentication pages: it checks the session cookie and redirects to `/sign-in`. The API validates the session itself and answers 401.
+- The sign-up is open to everybody, but the access is reserved: `User.role` is `PENDING`, `EMPLOYEE` or `ADMIN` (`lib/roles.ts`). The chat API answers 403 to a `PENDING` user; `/admin/users` (an `ADMIN` only page) grants the roles.
+- `ADMIN_EMAILS` (comma separated) makes those emails administrators when they sign up. Without it, the first account opens the platform as administrator.
+- `BETTER_AUTH_SECRET` signs the session cookies: it must exist in the environment of every deployment (`.env` locally, Vercel in production and preview).
+
 ## Chat API
 
 - `POST /api/chat` stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
-- The browser owns a secret (`X-Chat-Client` header, `lib/chat-client.ts`): the server scopes every read and write with it, so a client only sees its own conversations.
-- `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`.
+- The signed-in user scopes every read and write (`Conversation.userId`): a user only sees their own conversations.
+- `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`. The token stays with the owner: the API never hands it to a recipient, and the owner revokes it with `PATCH {share: false}`.
 - `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
-- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the client with their last messages. Only the owner updates or deletes a conversation: a share token grants reading and chatting.
+- `PATCH /api/chat` updates a conversation (title, pinned, archived) and creates its share token; `DELETE /api/chat?id=` deletes it; `GET /api/chat` lists the conversations of the user with their last messages. `GET /api/chat?share=<token>` also answers with the id of the conversation the link points to (`opened`). Only the owner updates or deletes a conversation: a share token grants reading and chatting.
 - The user message and its answer are written in one transaction after the model call succeeds: a failed call leaves no orphan row.
 
 ## AI provider
@@ -64,6 +73,7 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - Vercel project `ai-slaves` (scope `tiavina-andriamamivonys-projects`). The GitHub connection is not set up: deployments are triggered from the CLI.
 - Branch mapping: `prod` → Production (`ai-slaves.vercel.app`), `preprod` → Preview (beta), `dev` → Preview (dev).
 - `vercel deploy --prod` deploys the current branch as production, `vercel deploy` as preview. Environment variables: `vercel env add <NAME> production|preview`.
+- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
 - The build applies the pending migrations first (`vercel-build`), so a schema change only needs its migration file to reach the database.
 
 ## UI components
