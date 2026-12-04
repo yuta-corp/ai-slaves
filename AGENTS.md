@@ -89,7 +89,7 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - Vercel project `ai-slaves` (scope `tiavina-andriamamivonys-projects`). The GitHub connection is not set up: deployments are triggered from the CLI.
 - Branch mapping: `prod` → Production (`ai-slaves.vercel.app`), `preprod` → Preview (beta), `dev` → Preview (dev).
 - `vercel deploy --prod` deploys the current branch as production, `vercel deploy` as preview. Environment variables: `vercel env add <NAME> production|preview`.
-- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
+- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET`, `TAVILY_API_KEY` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
 - The build applies the pending migrations first (`vercel-build`), so a schema change only needs its migration file to reach the database.
 
 ## UI components

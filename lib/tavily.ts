@@ -2,7 +2,6 @@ export type TavilyResult = {
   title: string
   url: string
   content: string
-  score: number
 }
 
 const SEARCH_URL = "https://api.tavily.com/search"
@@ -40,17 +39,16 @@ export async function searchWeb(query: string): Promise<TavilyResult[]> {
       title?: string
       url?: string
       content?: string
-      score?: number
     }[]
   }
 
   return (payload.results ?? [])
     .filter((result) => result.url)
+    .slice(0, MAX_RESULTS)
     .map((result) => ({
       title: result.title ?? result.url!,
       url: result.url!,
       content: (result.content ?? "").slice(0, MAX_CONTENT_LENGTH),
-      score: result.score ?? 0,
     }))
 }
 

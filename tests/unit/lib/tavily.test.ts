@@ -37,7 +37,6 @@ describe("searchWeb", () => {
         title: "Yuta Corporation",
         url: "https://yuta-corp-mg.vercel.app",
         content: "Build what matters",
-        score: 0.9,
       },
     ])
     const body = JSON.parse(fetchMock.mock.calls[0][1].body as string)
@@ -73,6 +72,30 @@ describe("searchWeb", () => {
     expect(results[0].content).toHaveLength(600)
   })
 
+  it("keeps five sources at most", async () => {
+    vi.stubEnv("TAVILY_API_KEY", "tvly-test-key")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              results: Array.from({ length: 8 }, (_, index) => ({
+                title: `Source ${index}`,
+                url: `https://example.com/${index}`,
+                content: "Excerpt",
+              })),
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+      )
+    )
+
+    const results = await searchWeb("many")
+
+    expect(results).toHaveLength(5)
+  })
+
   it("refuses to search without a key", async () => {
     vi.stubEnv("TAVILY_API_KEY", "")
 
@@ -87,7 +110,6 @@ describe("formatResults", () => {
         title: "Yuta Corporation",
         url: "https://yuta-corp-mg.vercel.app",
         content: "Build what matters",
-        score: 0.9,
       },
     ])
 
