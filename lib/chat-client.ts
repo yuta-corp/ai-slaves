@@ -1,17 +1,4 @@
-const CLIENT_KEY = "ai-slaves:client"
 const SHARE_KEY = "ai-slaves:shares"
-
-// Secret shared by every conversation of this browser: the server scopes the
-// reads and the writes with it.
-export function getClientToken(): string {
-  const stored = window.localStorage.getItem(CLIENT_KEY)
-  if (stored) {
-    return stored
-  }
-  const token = crypto.randomUUID()
-  window.localStorage.setItem(CLIENT_KEY, token)
-  return token
-}
 
 // Tokens of the conversations shared with this browser.
 export function getShareTokens(): string[] {
@@ -35,10 +22,9 @@ export function rememberShareToken(token: string) {
   window.localStorage.setItem(SHARE_KEY, JSON.stringify([...shares]))
 }
 
-export function clientHeaders(): HeadersInit {
+// The signed-in user is identified by the session cookie: only the share
+// tokens travel in a header.
+export function chatHeaders(): HeadersInit {
   const shares = getShareTokens()
-  return {
-    "X-Chat-Client": getClientToken(),
-    ...(shares.length > 0 ? { "X-Chat-Share": shares.join(",") } : {}),
-  }
+  return shares.length > 0 ? { "X-Chat-Share": shares.join(",") } : {}
 }
