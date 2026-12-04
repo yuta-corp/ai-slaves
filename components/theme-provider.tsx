@@ -9,7 +9,9 @@ function ThemeProvider({
 }: React.ComponentProps<typeof NextThemesProvider>) {
   return (
     <NextThemesProvider
-      attribute="class"
+      // The OpenUI components read their own attribute: the generated answers
+      // follow the theme of the application.
+      attribute={["class", "data-openui-theme"]}
       // The landing page is a black hole: the dark theme is the brand, the
       // light one stays available (the "d" hotkey).
       defaultTheme="dark"

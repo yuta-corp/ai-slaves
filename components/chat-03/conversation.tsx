@@ -10,6 +10,7 @@ import {
   IconThumbDown,
   IconThumbUp,
 } from "@tabler/icons-react"
+import type { ActionEvent } from "@openuidev/react-lang"
 import React, { Fragment } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +26,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
+import { OpenUIMessage } from "@/components/chat-03/openui-message"
 import { cn } from "@/lib/utils"
 
 export type Turn = {
@@ -64,6 +66,8 @@ type Props = {
   onOpen: (id: string) => void
   onEdit: (turn: Turn) => void
   onRetry: (turnId: string, model?: string) => void
+  /** A click in a generated answer: the chat turns it into a new question. */
+  onAction?: (event: ActionEvent) => void
 }
 
 export function Conversation({
@@ -73,6 +77,7 @@ export function Conversation({
   onOpen,
   onEdit,
   onRetry,
+  onAction,
 }: Props) {
   if (!thread) {
     return (
@@ -244,7 +249,10 @@ export function Conversation({
                             </Collapsible>
                           )}
                           {turn.text && (
-                            <p className="text-[15px]/6">{turn.text}</p>
+                            <OpenUIMessage
+                              onAction={onAction}
+                              text={turn.text}
+                            />
                           )}
                           {!turn.streaming && (
                             <div className="-ml-1.5 flex items-center gap-0.5">

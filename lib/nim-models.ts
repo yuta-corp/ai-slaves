@@ -15,7 +15,7 @@ export const NIM_MODELS: NimModel[] = [
     label: "Nemotron 3.5 Bolt",
     description: "Fastest, direct answers",
     reasoning: false,
-    maxTokens: 1024,
+    maxTokens: 4096,
   },
   {
     id: "minimaxai/minimax-m3.1-flash",
@@ -71,7 +71,7 @@ export const NIM_MODELS: NimModel[] = [
     label: "Laguna XS 2.1",
     description: "Code specialist",
     reasoning: false,
-    maxTokens: 1024,
+    maxTokens: 4096,
   },
 ]
 
