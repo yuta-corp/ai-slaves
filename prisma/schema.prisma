@@ -25,13 +25,73 @@ enum MessageRole {
   ASSISTANT
 }
 
+// The sign-up is open to everybody, but the access to the platform is
+// reserved to the members of the company: an administrator grants the role.
+enum UserRole {
+  PENDING
+  EMPLOYEE
+  ADMIN
+}
+
+// The authentication user: the sessions and the accounts of Better Auth hang
+// on it, so there is no second table to synchronize.
 model User {
-  id        String    @id @default(cuid())
-  email     String    @unique
-  name      String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  projects  Project[]
+  id            String         @id
+  name          String
+  email         String         @unique
+  emailVerified Boolean        @default(false)
+  image         String?
+  role          UserRole       @default(PENDING)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  projects      Project[]
+  conversations Conversation[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
 }
 
 model Project {
@@ -63,9 +123,10 @@ model Agent {
 
 model Conversation {
   id String @id @default(cuid())
-  // Secret owned by the browser client: it scopes every read and write, so a
-  // conversation is only reachable by the client that created it.
-  clientToken String
+  // Owner of the conversation: it scopes every read and write, so a
+  // conversation is only reachable by the user who created it.
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Optional second key: it lets a colleague open the conversation from a
   // shared link, without giving access to the other conversations.
   shareToken String? @unique
@@ -76,7 +137,7 @@ model Conversation {
   updatedAt  DateTime  @updatedAt
   messages   Message[]
 
-  @@index([clientToken])
+  @@index([userId])
 }
 
 model Message {

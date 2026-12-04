@@ -6,7 +6,8 @@ import {
   IconLayoutSidebar,
   IconShare,
 } from "@tabler/icons-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -34,7 +35,8 @@ import {
   type Turn,
 } from "@/components/chat-03/conversation"
 import { NvidiaLogo } from "@/components/brand/nvidia-logo"
-import { clientHeaders, rememberShareToken } from "@/lib/chat-client"
+import { UserMenu } from "@/components/auth/user-menu"
+import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { NIM_MODELS } from "@/lib/nim-models"
 
@@ -57,6 +59,7 @@ const modelLabel = (id: string) =>
   NIM_MODELS.find((model) => model.id === id)?.label ?? id
 
 export default function Chat03() {
+  const router = useRouter()
   const [threads, setThreads] = useState<Thread[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
@@ -67,11 +70,29 @@ export default function Chat03() {
     threadId: string
     messageId: string
   } | null>(null)
+  const [denied, setDenied] = useState(false)
   const abort = useRef<AbortController | null>(null)
 
   const thread = threads.find((t) => t.id === activeId) ?? null
   const streaming = thread?.turns.some((t) => t.streaming) ?? false
   const altModel = NIM_MODELS.find((m) => m.id !== model)?.id ?? model
+
+  // The session can expire and the role can be revoked while the chat is
+  // open: the API answers 401 or 403 and the page follows.
+  const refused = useCallback(
+    (response: Response) => {
+      if (response.status === 401) {
+        router.replace("/sign-in")
+        return true
+      }
+      if (response.status === 403) {
+        setDenied(true)
+        return true
+      }
+      return false
+    },
+    [router]
+  )
 
   // The conversations live in Postgres: they are restored on every load. A
   // shared link opens the conversation it points to.
@@ -83,28 +104,32 @@ export default function Chat03() {
       window.history.replaceState(null, "", "/chat")
     }
     const load = async () => {
-      const response = await fetch("/api/chat", { headers: clientHeaders() })
+      const response = await fetch(
+        shared ? `/api/chat?share=${encodeURIComponent(shared)}` : "/api/chat",
+        { headers: chatHeaders() }
+      )
+      if (refused(response)) {
+        return
+      }
       if (!response.ok) {
         return
       }
       const payload = (await response.json()) as {
         conversations: StoredConversation[]
+        opened: string | null
       }
       if (cancelled) {
         return
       }
       const restored = payload.conversations.map(toThread)
       setThreads(restored)
-      const opened = shared
-        ? payload.conversations.find((c) => c.shareToken === shared)
-        : payload.conversations[0]
-      setActiveId(opened?.id ?? null)
+      setActiveId(payload.opened ?? payload.conversations[0]?.id ?? null)
     }
     void load()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [refused])
 
   const patch = (threadId: string, turnId: string, fn: (t: Turn) => Turn) =>
     setThreads((prev) =>
@@ -127,7 +152,7 @@ export default function Chat03() {
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...clientHeaders() },
+        headers: { "Content-Type": "application/json", ...chatHeaders() },
         signal: controller.signal,
         body: JSON.stringify({
           conversationId: threadId,
@@ -139,6 +164,9 @@ export default function Chat03() {
         }),
       })
       if (!response.ok) {
+        if (refused(response)) {
+          return null
+        }
         throw new Error(`chat request failed (${response.status})`)
       }
       const payload = (await response.json()) as ChatResponse
@@ -332,10 +360,11 @@ export default function Chat03() {
   const update = async (id: string, changes: ThreadUpdate) => {
     const response = await fetch("/api/chat", {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...clientHeaders() },
+      headers: { "Content-Type": "application/json", ...chatHeaders() },
       body: JSON.stringify({ id, ...changes }),
     })
     if (!response.ok) {
+      refused(response)
       return
     }
     const payload = (await response.json()) as {
@@ -360,10 +389,11 @@ export default function Chat03() {
   const share = async (id: string) => {
     const response = await fetch("/api/chat", {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...clientHeaders() },
+      headers: { "Content-Type": "application/json", ...chatHeaders() },
       body: JSON.stringify({ id, share: true }),
     })
     if (!response.ok) {
+      refused(response)
       return
     }
     const payload = (await response.json()) as { shareToken: string }
@@ -375,13 +405,36 @@ export default function Chat03() {
   const remove = async (id: string) => {
     const response = await fetch(`/api/chat?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
-      headers: clientHeaders(),
+      headers: chatHeaders(),
     })
     if (!response.ok) {
+      refused(response)
       return
     }
     setThreads((prev) => prev.filter((t) => t.id !== id))
     setActiveId((current) => (current === id ? null : current))
+  }
+
+  if (denied) {
+    return (
+      <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-8">
+        <div className="max-w-md text-center">
+          <h1 className="text-xl font-semibold tracking-tight">
+            Your account is waiting
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            An administrator grants the access to the platform. Ask an
+            administrator of Yuta Corporation to grant it to you.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => router.push("/")} variant="outline">
+            Back to the home page
+          </Button>
+          <UserMenu />
+        </div>
+      </main>
+    )
   }
 
   return (
@@ -470,6 +523,7 @@ export default function Chat03() {
               <IconShare className="size-4" stroke={1.8} />
             </Button>
           )}
+          <UserMenu />
         </header>
 
         <Conversation
