@@ -92,6 +92,10 @@ describe("previewOf", () => {
     ).toBe("Yuta Corporation Quarterly Sales")
   })
 
+  it("shows the title of a card", () => {
+    expect(previewOf('root = Stack([CardHeader("Sales")])')).toBe("Sales")
+  })
+
   it("keeps a plain answer as it is", () => {
     expect(previewOf("Bonjour")).toBe("Bonjour")
   })

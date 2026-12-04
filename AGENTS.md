@@ -65,10 +65,12 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 ## Generative UI (OpenUI)
 
 - The answers are OpenUI programs: the model writes a program, the browser draws it with the same component library (`@openuidev/react-ui`).
-- `lib/openui-prompt.ts` builds the system prompt from `lib/openui.spec.json` (the description of the library given to the model). The spec is committed: the server must not import the React components. Regenerate it with `pnpm dlx @openuidev/cli@latest generate lib/openui.tsx --spec --out lib/openui.spec.json`.
-- `components/chat-03/openui-message.tsx` renders the answer with `Renderer`; an answer that is not a program stays plain text.
+- `lib/openui-prompt.ts` builds the system prompt from `lib/openui.spec.json` (the description of the library given to the model). The spec is committed: the server must not import the React components. Regenerate it with `pnpm dlx @openuidev/cli@0.6.3 generate lib/openui.tsx --spec --out lib/openui.spec.json` (the version is pinned: the spec must stay reproducible).
+- `components/chat-03/openui-message.tsx` renders the answer with `Renderer`; an answer that is not a program stays plain text, and a program the library cannot draw falls back to the text.
+- `lib/openui-action.ts` turns a click in a generated answer into a question (the values of a filled form travel with it); the links it opens go through `safeOpenUrl` of the library.
 - The OpenUI Gateway is not used: NVIDIA NIM stays the only model provider.
 - The OpenUI styles are imported in `app/globals.css` and follow the theme of the application (`data-openui-theme`).
+- `@openuidev/lang-core` sends pseudonymous installation telemetry: `OPENUI_TELEMETRY_DISABLED=1` (or `DO_NOT_TRACK=1`) turns it off.
 
 ## Testing
 

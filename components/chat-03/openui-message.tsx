@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Renderer, type ActionEvent } from "@openuidev/react-lang"
 
 import { library } from "@/lib/openui"
@@ -14,9 +15,19 @@ type Props = {
 const isProgram = (text: string) => /^\s*root\s*=/m.test(text)
 
 export function OpenUIMessage({ text, onAction }: Props) {
-  if (!isProgram(text)) {
+  const [broken, setBroken] = useState(false)
+
+  // A program the library cannot draw stays readable as text.
+  if (!isProgram(text) || broken) {
     return <p className="text-[15px]/6">{text}</p>
   }
 
-  return <Renderer library={library} onAction={onAction} response={text} />
+  return (
+    <Renderer
+      library={library}
+      onAction={onAction}
+      onError={() => setBroken(true)}
+      response={text}
+    />
+  )
 }

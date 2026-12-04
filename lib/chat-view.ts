@@ -57,11 +57,11 @@ export function toTurn(message: StoredConversation["messages"][number]): Turn {
 // The answers are OpenUI programs: the sidebar shows the first text they
 // carry instead of the code.
 export function previewOf(text: string) {
-  const match = text.match(/TextContent\(\s*"((?:[^"\\]|\\.)*)"/)
-  if (match) {
-    return match[1].replace(/\\"/g, '"')
+  if (!/^\s*root\s*=/m.test(text)) {
+    return text.slice(0, 80)
   }
-  return text.slice(0, 80)
+  const label = text.match(/"((?:[^"\\]|\\.)*)"/)
+  return label ? label[1].replace(/\\"/g, '"') : text.slice(0, 80)
 }
 
 export function toThread(conversation: StoredConversation): Thread {

@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import type { ActionEvent } from "@openuidev/react-lang"
+import { safeOpenUrl } from "@openuidev/react-ui"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -39,6 +40,7 @@ import { NvidiaLogo } from "@/components/brand/nvidia-logo"
 import { UserMenu } from "@/components/auth/user-menu"
 import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
+import { questionFromAction } from "@/lib/openui-action"
 import { NIM_MODELS } from "@/lib/nim-models"
 
 type ChatResponse = {
@@ -212,7 +214,7 @@ export default function Chat03() {
     }
   }
 
-  const send = (message?: string) => {
+  const send = (message?: string, action: "send" | "replace" = "replace") => {
     const text = (message ?? draft).trim()
     if (!text) {
       return
@@ -237,7 +239,9 @@ export default function Chat03() {
       },
     ]
     const replacement =
-      pendingReplace?.threadId === id ? pendingReplace.messageId : undefined
+      action === "replace" && pendingReplace?.threadId === id
+        ? pendingReplace.messageId
+        : undefined
     setThreads((prev) =>
       thread
         ? [
@@ -279,17 +283,14 @@ export default function Chat03() {
   }
 
   // A click in a generated answer: the chat asks the model again, or opens
-  // the link the answer carries.
+  // the link the answer carries. It never rewrites the history.
   const onAction = (event: ActionEvent) => {
     if (event.type === "open_url") {
-      const url = String(event.params?.url ?? "")
-      if (url) {
-        window.open(url, "_blank", "noopener,noreferrer")
-      }
+      safeOpenUrl(String(event.params?.url ?? ""))
       return
     }
     if (event.type === "continue_conversation") {
-      send(event.humanFriendlyMessage)
+      send(questionFromAction(event), "send")
     }
   }
 
