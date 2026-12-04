@@ -276,9 +276,9 @@ export default function Chat03() {
     // touch what the user is writing.
     if (message === undefined) {
       setDraft("")
+      setPendingReplace(null)
     }
     setAttachment(null)
-    setPendingReplace(null)
     void ask(text, id, replyId, {
       action: replacement ? "replace" : "send",
       targetMessageId: replacement,

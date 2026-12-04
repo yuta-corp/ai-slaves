@@ -1,4 +1,5 @@
 import type { Thread, Turn } from "@/components/chat-03/conversation"
+import { isProgram } from "@/lib/openui-program"
 
 export type StoredConversation = {
   id: string
@@ -57,7 +58,7 @@ export function toTurn(message: StoredConversation["messages"][number]): Turn {
 // The answers are OpenUI programs: the sidebar shows the first text they
 // carry instead of the code.
 export function previewOf(text: string) {
-  if (!/^\s*root\s*=/m.test(text)) {
+  if (!isProgram(text)) {
     return text.slice(0, 80)
   }
   // The title of the program comes first; any other string is a fallback.
