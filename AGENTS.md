@@ -72,6 +72,12 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - The OpenUI styles are imported in `app/globals.css` and follow the theme of the application (`data-openui-theme`).
 - `@openuidev/lang-core` sends pseudonymous installation telemetry: `OPENUI_TELEMETRY_DISABLED=1` (or `DO_NOT_TRACK=1`) turns it off.
 
+## Web search (Tavily)
+
+- The search is opt-in: the "Search" toggle of the composer sends `search: true` to `POST /api/chat`, and nothing happens when it is off.
+- `lib/tavily.ts` calls `POST https://api.tavily.com/search` with `TAVILY_API_KEY` (the key stays on the server) and gives the sources to the model, which cites them.
+- A failed search never breaks the answer: the model answers without the sources.
+
 ## Testing
 
 - `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local `slaves` database; skipped without `DATABASE_URL`)

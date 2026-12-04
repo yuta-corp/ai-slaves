@@ -62,6 +62,40 @@ function sentMessages(fetchMock: ReturnType<typeof mockNimReply>, call = 0) {
   }
 }
 
+// The web search and the model answer travel on the same fetch: the mock
+// answers Tavily and NVIDIA NIM apart.
+function mockWebSearch(results: unknown[], content = "Bonjour") {
+  const fetchMock = vi.fn<
+    (url: string, init: RequestInit) => Promise<Response>
+  >(async (url) => {
+    if (url.includes("tavily")) {
+      return new Response(JSON.stringify({ results }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    }
+    return new Response(
+      JSON.stringify({
+        model: "nvidia/nemotron-3.5-bolt-e4b",
+        choices: [{ message: { content } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )
+  })
+  vi.stubGlobal("fetch", fetchMock)
+  return fetchMock
+}
+
+function nimMessages(fetchMock: ReturnType<typeof mockWebSearch>) {
+  const request = fetchMock.mock.calls.find(([url]) =>
+    String(url).includes("chat/completions")
+  )
+  return JSON.parse(request![1].body as string) as {
+    model: string
+    messages: { role: string; content: string }[]
+  }
+}
+
 describe.skipIf(!hasDb)("chat api", () => {
   // The conversations belong to a user: the rows exist so the foreign key
   // holds.
@@ -78,6 +112,7 @@ describe.skipIf(!hasDb)("chat api", () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     session.userId = USER
     session.role = "EMPLOYEE"
     const { prisma } = await import("@/lib/prisma")
@@ -182,6 +217,58 @@ describe.skipIf(!hasDb)("chat api", () => {
     )
 
     expect(response.status).toBe(400)
+  })
+
+  it("gives the sources of the web to the model when the user asks for it", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    vi.stubEnv("TAVILY_API_KEY", "tvly-test-key")
+    const fetchMock = mockWebSearch([
+      {
+        title: "Yuta Corporation",
+        url: "https://yuta-corp-mg.vercel.app",
+        content: "Build what matters",
+        score: 0.9,
+      },
+    ])
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({
+        conversationId,
+        content: "What is Yuta Corporation?",
+        search: true,
+      })
+    )
+    expect(response.status).toBe(200)
+
+    const system = nimMessages(fetchMock).messages[0]
+    expect(system.content).toContain("https://yuta-corp-mg.vercel.app")
+    expect(system.content).toContain("Build what matters")
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
+  })
+
+  it("does not search the web unless the user asks for it", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockNimReply("Bonjour")
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({ conversationId, content: "What is Yuta Corporation?" })
+    )
+    expect(response.status).toBe(200)
+
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("tavily"))
+    ).toHaveLength(0)
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
   })
 
   it("rejects an empty message", async () => {

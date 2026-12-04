@@ -68,6 +68,7 @@ export default function Chat03() {
   const [draft, setDraft] = useState("")
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [model, setModel] = useState(NIM_MODELS[0].id)
+  const [webSearch, setWebSearch] = useState(false)
   const [search, setSearch] = useState(false)
   const [pendingReplace, setPendingReplace] = useState<{
     threadId: string
@@ -164,6 +165,7 @@ export default function Chat03() {
           action: options.action ?? "send",
           targetMessageId: options.targetMessageId,
           userMessageId: options.userMessageId,
+          search: webSearch,
         }),
       })
       if (!response.ok) {
@@ -562,8 +564,10 @@ export default function Chat03() {
           draft={draft}
           onAttachment={setAttachment}
           onDraft={setDraft}
+          onSearch={setWebSearch}
           onSend={send}
           onStop={stop}
+          search={webSearch}
           streaming={streaming}
         />
       </SidebarInset>
