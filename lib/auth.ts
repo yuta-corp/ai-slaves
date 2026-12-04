@@ -55,6 +55,9 @@ export const auth = betterAuth({
         input: false,
       },
     },
+    // A member can delete their own account: the sessions and the
+    // conversations go with it.
+    deleteUser: { enabled: true },
   },
   session: { modelName: "Session" },
   account: { modelName: "Account" },
