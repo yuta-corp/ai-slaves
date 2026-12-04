@@ -9,14 +9,20 @@ const USER = "user-a"
 const OTHER_USER = "user-b"
 
 // The session of the caller: the route reads it to scope the conversations.
-const session = vi.hoisted(() => ({ userId: "user-a" as string | null }))
+const session = vi.hoisted(() => ({
+  userId: "user-a" as string | null,
+  role: "EMPLOYEE" as string | null,
+}))
 
 vi.mock("@/lib/auth", () => ({
   auth: {
     api: {
       getSession: async () =>
         session.userId
-          ? { user: { id: session.userId }, session: { id: "session-a" } }
+          ? {
+              user: { id: session.userId, role: session.role },
+              session: { id: "session-a" },
+            }
           : null,
     },
   },
@@ -72,6 +78,7 @@ describe.skipIf(!hasDb)("chat api", () => {
   afterEach(async () => {
     vi.unstubAllGlobals()
     session.userId = USER
+    session.role = "EMPLOYEE"
     const { prisma } = await import("@/lib/prisma")
     await prisma.user.deleteMany({
       where: {
@@ -191,6 +198,15 @@ describe.skipIf(!hasDb)("chat api", () => {
     const response = await POST(chatRequest({ content: "Hello" }))
 
     expect(response.status).toBe(401)
+  })
+
+  it("refuses a member who waits for an administrator", async () => {
+    session.role = "PENDING"
+    const { POST } = await import("@/app/api/chat/route")
+
+    const response = await POST(chatRequest({ content: "Hello" }))
+
+    expect(response.status).toBe(403)
   })
 
   it("refuses a conversation owned by another user", async () => {

@@ -1,9 +1,11 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
+import { cn } from "@/lib/utils"
 
 export function UserMenu() {
   const router = useRouter()
@@ -24,6 +26,14 @@ export function UserMenu() {
       <span className="hidden text-xs text-muted-foreground sm:inline">
         {session.user.email}
       </span>
+      {session.user.role === "ADMIN" && (
+        <Link
+          className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
+          href="/admin/users"
+        >
+          Members
+        </Link>
+      )}
       <Button onClick={() => void signOut()} size="sm" variant="ghost">
         Sign out
       </Button>

@@ -3,6 +3,26 @@ import { prismaAdapter } from "better-auth/adapters/prisma"
 import { nextCookies } from "better-auth/next-js"
 
 import { prisma } from "@/lib/prisma"
+import type { UserRole } from "@/lib/roles"
+
+// The emails that become administrators when they sign up.
+function adminEmails() {
+  return (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+// The sign-up is open to everybody, but the access is reserved: a new account
+// waits for an administrator. When no administrator email is configured, the
+// first account opens the platform.
+async function roleForSignUp(email: string): Promise<UserRole> {
+  if (adminEmails().includes(email.toLowerCase())) {
+    return "ADMIN"
+  }
+  const admins = await prisma.user.count({ where: { role: "ADMIN" } })
+  return admins === 0 ? "ADMIN" : "PENDING"
+}
 
 // The users live in our own database: the sessions, the accounts and the
 // conversations all share the same `User` row, so there is nothing to
@@ -19,11 +39,31 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
   },
-  user: { modelName: "User" },
+  user: {
+    modelName: "User",
+    // The role is granted by the server, never by the client.
+    additionalFields: {
+      role: {
+        type: "string",
+        required: true,
+        defaultValue: "PENDING",
+        input: false,
+      },
+    },
+  },
   session: { modelName: "Session" },
   account: { modelName: "Account" },
   verification: { modelName: "Verification" },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => ({
+          data: { ...user, role: await roleForSignUp(String(user.email)) },
+        }),
+      },
+    },
+  },
   // nextCookies() must stay last: it forwards the cookies set by the
-  // server actions to the response.
+  // server-side authentication calls to the Next.js response.
   plugins: [nextCookies()],
 })

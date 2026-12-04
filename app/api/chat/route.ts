@@ -2,6 +2,7 @@ import { chatCompletion } from "@/lib/nim"
 import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
+import { canChat } from "@/lib/roles"
 
 const SYSTEM_PROMPT =
   "You are the assistant of AI Slaves, Yuta Corporation's internal AI platform. Answer clearly and concisely."
@@ -60,6 +61,7 @@ function toNimMessage(message: StoredMessage) {
 
 type Access = {
   userId: string | null
+  role: string | null
   shares: string[]
 }
 
@@ -67,11 +69,35 @@ async function sessionAccess(request: Request): Promise<Access> {
   const session = await auth.api.getSession({ headers: request.headers })
   return {
     userId: session?.user.id ?? null,
+    role: session?.user.role ?? null,
     shares: (request.headers.get(SHARE_HEADER) ?? "")
       .split(",")
       .map((token) => token.trim())
       .filter(Boolean),
   }
+}
+
+// The sign-up is open to everybody, but the platform is reserved to the
+// members of the company: an administrator grants the role.
+type Grant = { ok: true; userId: string } | { ok: false; response: Response }
+
+function authorize(access: Access): Grant {
+  if (!access.userId) {
+    return {
+      ok: false,
+      response: Response.json({ error: "not signed in" }, { status: 401 }),
+    }
+  }
+  if (!canChat(access.role)) {
+    return {
+      ok: false,
+      response: Response.json(
+        { error: "waiting for an administrator" },
+        { status: 403 }
+      ),
+    }
+  }
+  return { ok: true, userId: access.userId }
 }
 
 function canAccess(conversation: ConversationRow, access: Access) {
@@ -84,14 +110,15 @@ function canAccess(conversation: ConversationRow, access: Access) {
 
 export async function GET(request: Request) {
   const access = await sessionAccess(request)
-  if (!access.userId) {
-    return Response.json({ error: "not signed in" }, { status: 401 })
+  const grant = authorize(access)
+  if (!grant.ok) {
+    return grant.response
   }
 
   const conversations = await prisma.conversation.findMany({
     where: {
       OR: [
-        { userId: access.userId },
+        { userId: grant.userId },
         ...(access.shares.length > 0
           ? [{ shareToken: { in: access.shares } }]
           : []),
@@ -104,23 +131,30 @@ export async function GET(request: Request) {
   })
 
   return Response.json({
-    conversations: conversations.map((conversation) => ({
-      id: conversation.id,
-      title: conversation.title,
-      pinned: conversation.pinned,
-      archived: conversation.archived,
-      updatedAt: conversation.updatedAt,
-      shareToken: conversation.shareToken,
-      owned: conversation.userId === access.userId,
-      messages: conversation.messages.reverse(),
-    })),
+    conversations: conversations.map((conversation) => {
+      const owned = conversation.userId === grant.userId
+      return {
+        id: conversation.id,
+        title: conversation.title,
+        pinned: conversation.pinned,
+        archived: conversation.archived,
+        updatedAt: conversation.updatedAt,
+        // The token of a shared conversation stays with its owner: the
+        // recipient must not be able to pass it on.
+        shareToken: owned ? conversation.shareToken : null,
+        owned,
+        shared: !owned,
+        messages: conversation.messages.reverse(),
+      }
+    }),
   })
 }
 
 export async function PATCH(request: Request) {
   const access = await sessionAccess(request)
-  if (!access.userId) {
-    return Response.json({ error: "not signed in" }, { status: 401 })
+  const grant = authorize(access)
+  if (!grant.ok) {
+    return grant.response
   }
 
   let body: UpdateBody
@@ -138,7 +172,7 @@ export async function PATCH(request: Request) {
   })
   // Only the owner changes the conversation: a share token grants reading and
   // chatting, not renaming or archiving it.
-  if (!existing || existing.userId !== access.userId) {
+  if (!existing || existing.userId !== grant.userId) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
   }
 
@@ -152,6 +186,10 @@ export async function PATCH(request: Request) {
         : {}),
       ...(body.share && !existing.shareToken
         ? { shareToken: crypto.randomUUID() }
+        : {}),
+      // The owner can revoke a share: the link stops working at once.
+      ...(body.share === false && existing.shareToken
+        ? { shareToken: null }
         : {}),
     },
   })
@@ -167,8 +205,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   const access = await sessionAccess(request)
-  if (!access.userId) {
-    return Response.json({ error: "not signed in" }, { status: 401 })
+  const grant = authorize(access)
+  if (!grant.ok) {
+    return grant.response
   }
   const conversationId = new URL(request.url).searchParams.get("id")
   if (!conversationId) {
@@ -177,7 +216,7 @@ export async function DELETE(request: Request) {
 
   // Only the owner can delete a conversation.
   const deleted = await prisma.conversation.deleteMany({
-    where: { id: conversationId, userId: access.userId },
+    where: { id: conversationId, userId: grant.userId },
   })
   if (deleted.count === 0) {
     return Response.json({ error: "conversation not found" }, { status: 404 })
@@ -188,10 +227,11 @@ export async function DELETE(request: Request) {
 
 export async function POST(request: Request) {
   const access = await sessionAccess(request)
-  const userId = access.userId
-  if (!userId) {
-    return Response.json({ error: "not signed in" }, { status: 401 })
+  const grant = authorize(access)
+  if (!grant.ok) {
+    return grant.response
   }
+  const userId = grant.userId
 
   let body: ChatRequestBody
   try {

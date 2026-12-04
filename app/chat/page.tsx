@@ -6,7 +6,7 @@ import {
   IconLayoutSidebar,
   IconShare,
 } from "@tabler/icons-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import {
@@ -70,11 +70,29 @@ export default function Chat03() {
     threadId: string
     messageId: string
   } | null>(null)
+  const [denied, setDenied] = useState(false)
   const abort = useRef<AbortController | null>(null)
 
   const thread = threads.find((t) => t.id === activeId) ?? null
   const streaming = thread?.turns.some((t) => t.streaming) ?? false
   const altModel = NIM_MODELS.find((m) => m.id !== model)?.id ?? model
+
+  // The session can expire and the role can be revoked while the chat is
+  // open: the API answers 401 or 403 and the page follows.
+  const refused = useCallback(
+    (response: Response) => {
+      if (response.status === 401) {
+        router.replace("/sign-in")
+        return true
+      }
+      if (response.status === 403) {
+        setDenied(true)
+        return true
+      }
+      return false
+    },
+    [router]
+  )
 
   // The conversations live in Postgres: they are restored on every load. A
   // shared link opens the conversation it points to.
@@ -87,9 +105,7 @@ export default function Chat03() {
     }
     const load = async () => {
       const response = await fetch("/api/chat", { headers: chatHeaders() })
-      if (response.status === 401) {
-        // The session expired: the sign-in page takes over.
-        router.replace("/sign-in")
+      if (refused(response)) {
         return
       }
       if (!response.ok) {
@@ -104,7 +120,7 @@ export default function Chat03() {
       const restored = payload.conversations.map(toThread)
       setThreads(restored)
       const opened = shared
-        ? payload.conversations.find((c) => c.shareToken === shared)
+        ? payload.conversations.find((c) => c.shared)
         : payload.conversations[0]
       setActiveId(opened?.id ?? null)
     }
@@ -112,7 +128,7 @@ export default function Chat03() {
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [refused])
 
   const patch = (threadId: string, turnId: string, fn: (t: Turn) => Turn) =>
     setThreads((prev) =>
@@ -147,6 +163,9 @@ export default function Chat03() {
         }),
       })
       if (!response.ok) {
+        if (refused(response)) {
+          return null
+        }
         throw new Error(`chat request failed (${response.status})`)
       }
       const payload = (await response.json()) as ChatResponse
@@ -344,6 +363,7 @@ export default function Chat03() {
       body: JSON.stringify({ id, ...changes }),
     })
     if (!response.ok) {
+      refused(response)
       return
     }
     const payload = (await response.json()) as {
@@ -372,6 +392,7 @@ export default function Chat03() {
       body: JSON.stringify({ id, share: true }),
     })
     if (!response.ok) {
+      refused(response)
       return
     }
     const payload = (await response.json()) as { shareToken: string }
@@ -386,10 +407,33 @@ export default function Chat03() {
       headers: chatHeaders(),
     })
     if (!response.ok) {
+      refused(response)
       return
     }
     setThreads((prev) => prev.filter((t) => t.id !== id))
     setActiveId((current) => (current === id ? null : current))
+  }
+
+  if (denied) {
+    return (
+      <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-8">
+        <div className="max-w-md text-center">
+          <h1 className="text-xl font-semibold tracking-tight">
+            Your account is waiting
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            An administrator grants the access to the platform. Ask an
+            administrator of Yuta Corporation to grant it to you.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => router.push("/")} variant="outline">
+            Back to the home page
+          </Button>
+          <UserMenu />
+        </div>
+      </main>
+    )
   }
 
   return (

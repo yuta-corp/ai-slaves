@@ -25,6 +25,14 @@ enum MessageRole {
   ASSISTANT
 }
 
+// The sign-up is open to everybody, but the access to the platform is
+// reserved to the members of the company: an administrator grants the role.
+enum UserRole {
+  PENDING
+  EMPLOYEE
+  ADMIN
+}
+
 // The authentication user: the sessions and the accounts of Better Auth hang
 // on it, so there is no second table to synchronize.
 model User {
@@ -33,6 +41,7 @@ model User {
   email         String         @unique
   emailVerified Boolean        @default(false)
   image         String?
+  role          UserRole       @default(PENDING)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   sessions      Session[]

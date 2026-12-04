@@ -5,11 +5,16 @@ import { cn } from "@/lib/utils"
 import { auth } from "@/lib/auth"
 import { buttonVariants } from "@/components/ui/button"
 import { BlackHoleHeroSection } from "@/components/landing/black-hole-hero-section"
+import { canChat } from "@/lib/roles"
 
 // 60/30/10: the void (the canvas) carries the page, the ember of the disc is
 // the second voice, and the hot cream of the rim is spent on the button.
 export default async function Page() {
   const session = await auth.api.getSession({ headers: await headers() })
+  const cta = cn(
+    buttonVariants({ size: "lg" }),
+    "h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
+  )
 
   return (
     <main className="relative min-h-svh overflow-hidden bg-black">
@@ -39,25 +44,9 @@ export default async function Page() {
             The internal AI platform of Yuta Corporation: one workspace for
             every company AI usage.
           </p>
-          {session ? (
-            <Link
-              className={cn(
-                buttonVariants({ size: "lg" }),
-                "mt-8 h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
-              )}
-              href="/chat"
-            >
-              Open the chat
-            </Link>
-          ) : (
+          {!session ? (
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                className={cn(
-                  buttonVariants({ size: "lg" }),
-                  "h-11 rounded-full bg-[#FFF3DE] px-6 text-[#1a1208] hover:bg-[#FFE7C0]"
-                )}
-                href="/sign-up"
-              >
+              <Link className={cta} href="/sign-up">
                 Create an account
               </Link>
               <Link
@@ -70,6 +59,15 @@ export default async function Page() {
                 Sign in
               </Link>
             </div>
+          ) : canChat(session.user.role) ? (
+            <Link className={cn(cta, "mt-8")} href="/chat">
+              Open the chat
+            </Link>
+          ) : (
+            <p className="mt-8 max-w-md text-sm leading-relaxed text-[#FFF3DE]/80">
+              Your account is waiting for an administrator to grant you the
+              access to the platform.
+            </p>
           )}
         </div>
       </div>

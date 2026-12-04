@@ -1,4 +1,10 @@
 import { createAuthClient } from "better-auth/react"
+import { inferAdditionalFields } from "better-auth/client/plugins"
 
-// The client talks to the auth routes mounted on the same origin.
-export const authClient = createAuthClient()
+import { auth } from "@/lib/auth"
+
+// The client talks to the auth routes mounted on the same origin. The plugin
+// carries the role of the user, an additional field of the server.
+export const authClient = createAuthClient({
+  plugins: [inferAdditionalFields<typeof auth>()],
+})

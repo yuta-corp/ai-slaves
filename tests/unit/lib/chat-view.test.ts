@@ -39,6 +39,7 @@ describe("toThread", () => {
       updatedAt: now.toISOString(),
       shareToken: "share-1",
       owned: true,
+      shared: false,
       messages: [
         {
           id: "message-1",
