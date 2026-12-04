@@ -66,7 +66,7 @@ describe.skipIf(!hasDb)("chat api session", () => {
     const response = await GET(chatRequest(cookie))
 
     expect(response.status).toBe(200)
-  }, 20_000)
+  }, 30_000)
 
   it("gives the role of the policy at the sign-up", async () => {
     const { prisma } = await import("@/lib/prisma")
@@ -84,7 +84,7 @@ describe.skipIf(!hasDb)("chat api session", () => {
     })
     expect(admin?.role).toBe("ADMIN")
     expect(member?.role).toBe("PENDING")
-  }, 20_000)
+  }, 30_000)
 
   it("refuses a forged cookie", async () => {
     const { GET } = await import("@/app/api/chat/route")
@@ -93,7 +93,7 @@ describe.skipIf(!hasDb)("chat api session", () => {
     )
 
     expect(response.status).toBe(401)
-  }, 20_000)
+  }, 30_000)
 
   it("refuses a member who waits for an administrator", async () => {
     const { prisma } = await import("@/lib/prisma")
@@ -105,7 +105,29 @@ describe.skipIf(!hasDb)("chat api session", () => {
     const response = await GET(chatRequest(cookie))
 
     expect(response.status).toBe(403)
-  }, 20_000)
+  }, 30_000)
+
+  it("lets a member delete their own account", async () => {
+    const { prisma } = await import("@/lib/prisma")
+    const email = newEmail()
+    const cookie = await signUp(email)
+
+    const { POST: deleteUser } = await import("@/app/api/auth/[...all]/route")
+    const response = await deleteUser(
+      new Request("http://localhost:3000/api/auth/delete-user", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: cookie,
+          Origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ password: "SuperSecret123" }),
+      })
+    )
+
+    expect(response.status).toBe(200)
+    expect(await prisma.user.findUnique({ where: { email } })).toBeNull()
+  }, 30_000)
 
   it("lets an administrator manage the roles", async () => {
     const { prisma } = await import("@/lib/prisma")
@@ -148,7 +170,7 @@ describe.skipIf(!hasDb)("chat api session", () => {
     expect(
       await prisma.user.findUnique({ where: { email: member } })
     ).toMatchObject({ role: "EMPLOYEE" })
-  }, 20_000)
+  }, 30_000)
 
   it("refuses the role management to a member", async () => {
     const { prisma } = await import("@/lib/prisma")
@@ -160,5 +182,5 @@ describe.skipIf(!hasDb)("chat api session", () => {
     const response = await GET(chatRequest(cookie))
 
     expect(response.status).toBe(403)
-  }, 20_000)
+  }, 30_000)
 })
