@@ -37,6 +37,9 @@ type Props = {
   streaming: boolean
   onSend: () => void
   onStop: () => void
+  /** The web search: the answer is enriched with fresh sources. */
+  search: boolean
+  onSearch: (v: boolean) => void
 }
 
 export function Composer({
@@ -47,8 +50,9 @@ export function Composer({
   streaming,
   onSend,
   onStop,
+  search,
+  onSearch,
 }: Props) {
-  const [search, setSearch] = useState(false)
   const [listening, setListening] = useState(false)
   const canSend = draft.trim().length > 0 && !streaming
 
@@ -165,7 +169,7 @@ export function Composer({
               search &&
                 "border-primary/30 bg-primary/8 text-primary hover:bg-primary/12"
             )}
-            onClick={() => setSearch(!search)}
+            onClick={() => onSearch(!search)}
             size="sm"
             variant="outline"
           >

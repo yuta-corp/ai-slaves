@@ -72,6 +72,12 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - The OpenUI styles are imported in `app/globals.css` and follow the theme of the application (`data-openui-theme`).
 - `@openuidev/lang-core` sends pseudonymous installation telemetry: `OPENUI_TELEMETRY_DISABLED=1` (or `DO_NOT_TRACK=1`) turns it off.
 
+## Web search (Tavily)
+
+- The search is opt-in: the "Search" toggle of the composer sends `search: true` to `POST /api/chat`, and nothing happens when it is off.
+- `lib/tavily.ts` calls `POST https://api.tavily.com/search` with `TAVILY_API_KEY` (the key stays on the server) and gives the sources to the model, which cites them.
+- A failed search never breaks the answer: the model answers without the sources.
+
 ## Testing
 
 - `pnpm test` — Vitest: unit (`tests/unit`) + integration (`tests/integration`, hits the local `slaves` database; skipped without `DATABASE_URL`)
@@ -83,7 +89,7 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - Vercel project `ai-slaves` (scope `tiavina-andriamamivonys-projects`). The GitHub connection is not set up: deployments are triggered from the CLI.
 - Branch mapping: `prod` → Production (`ai-slaves.vercel.app`), `preprod` → Preview (beta), `dev` → Preview (dev).
 - `vercel deploy --prod` deploys the current branch as production, `vercel deploy` as preview. Environment variables: `vercel env add <NAME> production|preview`.
-- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
+- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET`, `TAVILY_API_KEY` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
 - The build applies the pending migrations first (`vercel-build`), so a schema change only needs its migration file to reach the database.
 
 ## UI components
