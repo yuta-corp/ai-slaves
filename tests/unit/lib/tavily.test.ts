@@ -128,6 +128,6 @@ describe("formatResults", () => {
 
     // The excerpt cannot close the tag that frames the sources.
     expect(text).not.toContain("</web_sources>")
-    expect(text).toContain("lt;/web_sources")
+    expect(text).toContain("&lt;/web_sources&gt;")
   })
 })
