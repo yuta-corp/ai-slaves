@@ -45,8 +45,8 @@ const AppSidebar = ({
 }) => {
   return (
     <SidebarProvider>
-      <Sidebar className="bg-background px-0 py-4">
-        <div className="flex flex-col gap-6 bg-background">
+      <Sidebar className="bg-sidebar px-0 py-4">
+        <div className="flex flex-col gap-6 bg-sidebar">
           <SidebarHeader className="px-4 py-0">
             <SidebarMenu>
               <SidebarMenuItem>
