@@ -1,6 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
+import Link from "next/link"
 import {
   Sidebar,
   SidebarContent,
@@ -59,7 +60,7 @@ const AppSidebar = ({
           <SidebarHeader className="px-4 py-0">
             <SidebarMenu>
               <SidebarMenuItem>
-                <a
+                <Link
                   className="flex h-full w-full items-center gap-2.5"
                   href="/dashboard"
                 >
@@ -67,7 +68,7 @@ const AppSidebar = ({
                   <span className="text-[15px] font-medium tracking-tight">
                     AI Slaves
                   </span>
-                </a>
+                </Link>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarHeader>

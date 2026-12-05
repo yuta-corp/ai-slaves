@@ -1,4 +1,5 @@
 import { headers } from "next/headers"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import AppSidebar from "@/components/shadcn-space/blocks/dashboard-shell-01/app-sidebar"
@@ -166,7 +167,7 @@ export default async function DashboardPage() {
                 </p>
               ) : (
                 recent.map((conversation) => (
-                  <a
+                  <Link
                     className="flex items-start gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-muted/60"
                     href={`/chat?conversation=${conversation.id}`}
                     key={conversation.id}
@@ -187,7 +188,7 @@ export default async function DashboardPage() {
                         })}
                       </span>
                     </span>
-                  </a>
+                  </Link>
                 ))
               )}
             </CardContent>

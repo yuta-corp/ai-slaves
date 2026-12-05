@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import {
   Collapsible,
@@ -85,9 +86,9 @@ export function NavMain({ items }: { items: NavItem[] }) {
                 )}
               >
                 {item.icon && <item.icon />}
-                <a href={item.href} className="w-full">
+                <Link href={item.href ?? "#"} className="w-full">
                   {item.title}
-                </a>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
