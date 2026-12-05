@@ -3,6 +3,7 @@
 import {
   IconArchive,
   IconDots,
+  IconLayoutDashboard,
   IconPencil,
   IconPin,
   IconPlus,
@@ -85,6 +86,13 @@ export function ChatSidebar({
   return (
     <Sidebar className="border-sidebar-border" collapsible="offcanvas">
       <SidebarHeader className="gap-2 px-3 pt-3 pb-1">
+        <a
+          className="flex h-8 items-center gap-1.75 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          href="/dashboard"
+        >
+          <IconLayoutDashboard className="size-3.5" stroke={1.8} />
+          Dashboard
+        </a>
         <Button className="h-8.5 rounded-lg text-[13px]" onClick={onNew}>
           <IconPlus className="size-3.5" stroke={2.2} />
           New chat

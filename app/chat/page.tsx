@@ -99,10 +99,13 @@ export default function Chat03() {
   )
 
   // The conversations live in Postgres: they are restored on every load. A
-  // shared link opens the conversation it points to.
+  // shared link opens the conversation it points to, and the dashboard links
+  // to a conversation of the user by its id.
   useEffect(() => {
     let cancelled = false
-    const shared = new URLSearchParams(window.location.search).get("share")
+    const params = new URLSearchParams(window.location.search)
+    const shared = params.get("share")
+    const wanted = params.get("conversation")
     if (shared) {
       rememberShareToken(shared)
       window.history.replaceState(null, "", "/chat")
@@ -127,7 +130,10 @@ export default function Chat03() {
       }
       const restored = payload.conversations.map(toThread)
       setThreads(restored)
-      setActiveId(payload.opened ?? payload.conversations[0]?.id ?? null)
+      const own = wanted
+        ? payload.conversations.find((c) => c.id === wanted)?.id
+        : undefined
+      setActiveId(payload.opened ?? own ?? payload.conversations[0]?.id ?? null)
     }
     void load()
     return () => {
