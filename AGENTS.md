@@ -99,9 +99,11 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 
 ## Design
 
-- The palette follows the 60/30/10 rule, in `app/globals.css`: the void (60 %) carries the background, the cards and the sidebar, the ember (30 %) the muted and secondary surfaces, the hot rim (10 %) the primary button, the active states and the focus ring.
-- The colours come from the landing page: `components/landing/black-hole-hero-section.tsx` (the black hole, WebGL). Its three gas colours are the source of the palette: `#8E3A0B` (cool), `#FF9838` (mid), `#FFF3DE` (hot).
-- The dark theme is the default (`components/theme-provider.tsx`); the light one stays available with the `d` hotkey.
+- The palette follows the 60/30/10 rule, in `app/globals.css`: the canvas (60 %) carries the background, the cards and the sidebar, the sky (30 %) the muted and secondary surfaces, the olive (10 %) the primary button, the active states and the focus ring.
+- The colours come from the landing page: `components/landing/floo-landing.tsx` (the Floo.design landing). Its palette is the source of the theme: `#fdfdfd` (canvas), `#a7cbe0` (sky), `#8fa17f` and `#627e4a` (olive), `#d97757` (clay), `#91ace9` and `#e7f0fc` (blue), `#141414` (ink).
+- The landing page keeps the style it was given: the colours, the typefaces and the layout of `components/landing/floo-landing.tsx` do not change with the theme of the application.
+- The light theme is the default (`components/theme-provider.tsx`); the dark one stays available with the `d` hotkey.
+- The dashboard (`app/dashboard/page.tsx`) uses the shadcn-space shell: `components/shadcn-space/blocks/dashboard-shell-01/`. The shell is installed with `pnpm dlx shadcn@latest add @shadcn-space/dashboard-shell-01`; the blocks of the registry are adapted to the platform (the navigation of the app, the mark of AI Slaves, the real data).
 
 ## Git workflow (English only)
 
