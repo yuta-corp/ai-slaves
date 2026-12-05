@@ -8,6 +8,8 @@ import {
 } from "@tabler/icons-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import type { ActionEvent } from "@openuidev/react-lang"
+import { safeOpenUrl } from "@openuidev/react-ui"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -38,6 +40,7 @@ import { NvidiaLogo } from "@/components/brand/nvidia-logo"
 import { UserMenu } from "@/components/auth/user-menu"
 import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
+import { questionFromAction } from "@/lib/openui-action"
 import { NIM_MODELS } from "@/lib/nim-models"
 
 type ChatResponse = {
@@ -65,6 +68,7 @@ export default function Chat03() {
   const [draft, setDraft] = useState("")
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [model, setModel] = useState(NIM_MODELS[0].id)
+  const [webSearch, setWebSearch] = useState(false)
   const [search, setSearch] = useState(false)
   const [pendingReplace, setPendingReplace] = useState<{
     threadId: string
@@ -161,6 +165,7 @@ export default function Chat03() {
           action: options.action ?? "send",
           targetMessageId: options.targetMessageId,
           userMessageId: options.userMessageId,
+          search: webSearch,
         }),
       })
       if (!response.ok) {
@@ -211,8 +216,8 @@ export default function Chat03() {
     }
   }
 
-  const send = () => {
-    const text = draft.trim()
+  const send = (message?: string, action: "send" | "replace" = "replace") => {
+    const text = (message ?? draft).trim()
     if (!text) {
       return
     }
@@ -236,7 +241,9 @@ export default function Chat03() {
       },
     ]
     const replacement =
-      pendingReplace?.threadId === id ? pendingReplace.messageId : undefined
+      action === "replace" && pendingReplace?.threadId === id
+        ? pendingReplace.messageId
+        : undefined
     setThreads((prev) =>
       thread
         ? [
@@ -267,14 +274,30 @@ export default function Chat03() {
           ]
     )
     setActiveId(id)
-    setDraft("")
+    // A question that comes from a click in a generated answer does not
+    // touch what the user is writing.
+    if (message === undefined) {
+      setDraft("")
+      setPendingReplace(null)
+    }
     setAttachment(null)
-    setPendingReplace(null)
     void ask(text, id, replyId, {
       action: replacement ? "replace" : "send",
       targetMessageId: replacement,
       userMessageId,
     })
+  }
+
+  // A click in a generated answer: the chat asks the model again, or opens
+  // the link the answer carries. It never rewrites the history.
+  const onAction = (event: ActionEvent) => {
+    if (event.type === "open_url") {
+      safeOpenUrl(String(event.params?.url ?? ""))
+      return
+    }
+    if (event.type === "continue_conversation") {
+      send(questionFromAction(event), "send")
+    }
   }
 
   const retry = (turnId: string, next?: string) => {
@@ -528,6 +551,7 @@ export default function Chat03() {
 
         <Conversation
           altModel={modelLabel(altModel)}
+          onAction={onAction}
           onEdit={edit}
           onOpen={setActiveId}
           onRetry={retry}
@@ -540,8 +564,10 @@ export default function Chat03() {
           draft={draft}
           onAttachment={setAttachment}
           onDraft={setDraft}
+          onSearch={setWebSearch}
           onSend={send}
           onStop={stop}
+          search={webSearch}
           streaming={streaming}
         />
       </SidebarInset>

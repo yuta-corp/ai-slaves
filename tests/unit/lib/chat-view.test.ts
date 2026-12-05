@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatUpdated, groupOf, toThread } from "@/lib/chat-view"
+import { formatUpdated, groupOf, previewOf, toThread } from "@/lib/chat-view"
 
 const now = new Date()
 
@@ -80,5 +80,31 @@ describe("toThread", () => {
         day: "today",
       },
     ])
+  })
+})
+
+describe("previewOf", () => {
+  it("shows the text of a generated answer, not its code", () => {
+    expect(
+      previewOf(
+        'root = Stack([TextContent("Yuta Corporation Quarterly Sales")])'
+      )
+    ).toBe("Yuta Corporation Quarterly Sales")
+  })
+
+  it("shows the title of a card", () => {
+    expect(previewOf('root = Stack([CardHeader("Sales")])')).toBe("Sales")
+  })
+
+  it("prefers the title over another string of the program", () => {
+    expect(
+      previewOf(
+        'root = Stack([Icon("circle-dollar-sign"), TextContent("Sales")])'
+      )
+    ).toBe("Sales")
+  })
+
+  it("keeps a plain answer as it is", () => {
+    expect(previewOf("Bonjour")).toBe("Bonjour")
   })
 })
