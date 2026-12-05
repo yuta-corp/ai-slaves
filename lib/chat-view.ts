@@ -1,4 +1,5 @@
 import type { Thread, Turn } from "@/components/chat-03/conversation"
+import { isProgram } from "@/lib/openui-program"
 
 export type StoredConversation = {
   id: string
@@ -54,13 +55,27 @@ export function toTurn(message: StoredConversation["messages"][number]): Turn {
   }
 }
 
+// The answers are OpenUI programs: the sidebar shows the first text they
+// carry instead of the code.
+export function previewOf(text: string) {
+  if (!isProgram(text)) {
+    return text.slice(0, 80)
+  }
+  // The title of the program comes first; any other string is a fallback.
+  const title = text.match(
+    /(?:TextContent|CardHeader|InlineHeader)\(\s*"((?:[^"\\]|\\.)*)"/
+  )
+  const label = title ?? text.match(/"((?:[^"\\]|\\.)*)"/)
+  return label ? label[1].replace(/\\"/g, '"') : text.slice(0, 80)
+}
+
 export function toThread(conversation: StoredConversation): Thread {
   const turns = conversation.messages.map(toTurn)
   const last = turns[turns.length - 1]
   return {
     id: conversation.id,
     title: conversation.title,
-    preview: last?.text ?? "",
+    preview: last ? previewOf(last.text) : "",
     updated: formatUpdated(new Date(conversation.updatedAt)),
     group: groupOf(new Date(conversation.updatedAt)),
     pinned: conversation.pinned,
