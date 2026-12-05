@@ -6,3 +6,4 @@ allowBuilds:
   msw: false
   prisma: true
   '@prisma/engines': true
+  '@openuidev/lang-core': true
