@@ -137,6 +137,8 @@ type Story = {
   ctaLabel: string
 }
 
+// The markup of the landing. The two values that come from the outside are
+// the paths and the labels of the platform: they never carry user data.
 const markup = ({ ctaHref, ctaLabel }: Story) => `${SYMBOLS}
 <div class="stage">
   <section class="hero" id="hero">
