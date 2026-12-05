@@ -12,9 +12,9 @@ function ThemeProvider({
       // The OpenUI components read their own attribute: the generated answers
       // follow the theme of the application.
       attribute={["class", "data-openui-theme"]}
-      // The landing page is a black hole: the dark theme is the brand, the
-      // light one stays available (the "d" hotkey).
-      defaultTheme="dark"
+      // The landing page is a canvas of paper and sky: the light theme is
+      // the brand, the dark one stays available (the "d" hotkey).
+      defaultTheme="light"
       enableSystem
       disableTransitionOnChange
       {...props}
