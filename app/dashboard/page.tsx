@@ -18,6 +18,7 @@ import { Bot, MessageSquare, Users } from "lucide-react"
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { canChat } from "@/lib/roles"
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -56,6 +57,11 @@ export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session) {
     redirect("/sign-in")
+  }
+  // The platform is reserved to the members of the company: the others wait
+  // for an administrator in the chat.
+  if (!canChat(session.user.role)) {
+    redirect("/chat")
   }
 
   const userId = session.user.id
