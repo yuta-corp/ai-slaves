@@ -134,6 +134,10 @@ export default function Chat03() {
         ? payload.conversations.find((c) => c.id === wanted)?.id
         : undefined
       setActiveId(payload.opened ?? own ?? payload.conversations[0]?.id ?? null)
+      if (own) {
+        // The link has done its job: the address goes back to the chat.
+        window.history.replaceState(null, "", "/chat")
+      }
     }
     void load()
     return () => {

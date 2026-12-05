@@ -22,7 +22,8 @@ import { canChat } from "@/lib/roles"
 
 const DAY = 24 * 60 * 60 * 1000
 
-// The questions of the last fourteen days, one bar per day.
+// The questions of the last fourteen days, one bar per day. The days are
+// counted in UTC, like the dates of the messages.
 function questionsPerDay(
   messages: { createdAt: Date }[],
   today: Date
@@ -32,10 +33,16 @@ function questionsPerDay(
     const key = message.createdAt.toISOString().slice(0, 10)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
+  const start = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate()
+  )
   return Array.from({ length: 14 }, (_, index) => {
-    const day = new Date(today.getTime() - (13 - index) * DAY)
+    const day = new Date(start - (13 - index) * DAY)
     return {
       day: day.toLocaleDateString("en-GB", {
+        timeZone: "UTC",
         day: "2-digit",
         month: "2-digit",
       }),
@@ -94,7 +101,7 @@ export default async function DashboardPage() {
       where: { ...own, role: "USER", createdAt: { gte: fortnight, lt: week } },
     }),
     prisma.agent.count(),
-    prisma.user.count(),
+    prisma.user.count({ where: { role: { in: ["EMPLOYEE", "ADMIN"] } } }),
     prisma.user.count({ where: { role: "PENDING" } }),
     prisma.conversation.findMany({
       where: { userId },

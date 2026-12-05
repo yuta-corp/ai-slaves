@@ -1,18 +1,24 @@
 import { headers } from "next/headers"
 
 import { auth } from "@/lib/auth"
-import { canChat } from "@/lib/roles"
-import { FlooLandingScroll } from "@/components/landing/floo-landing"
+import {
+  FlooLandingScroll,
+  type FlooCtaHref,
+  type FlooCtaLabel,
+} from "@/components/landing/floo-landing"
 
 export default async function Page() {
   const session = await auth.api.getSession({ headers: await headers() })
-  const member = session && canChat(session.user.role)
-  const ctaHref = member ? "/chat" : session ? "/sign-in" : "/sign-up"
-  const ctaLabel = member
-    ? "Open the chat"
-    : session
-      ? "Sign in"
-      : "Get started"
+
+  // The call to action follows the session: a visitor signs up, a member
+  // opens the chat, and an account that waits for its role lands on the
+  // page that explains it.
+  let ctaHref: FlooCtaHref = "/sign-up"
+  let ctaLabel: FlooCtaLabel = "Get started"
+  if (session) {
+    ctaHref = "/chat"
+    ctaLabel = "Open the chat"
+  }
 
   return (
     <main className="h-svh overflow-hidden">
