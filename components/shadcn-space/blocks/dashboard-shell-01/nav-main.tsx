@@ -12,15 +12,11 @@ import {
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
-export type NavItem = {
+export type NavItem =
   // A section of the navigation: a label without a page.
-  label?: string
-  isSection?: boolean
+  | { label: string; isSection: true }
   // A page of the navigation.
-  title?: string
-  icon?: LucideIcon
-  href?: string
-}
+  | { title: string; icon?: LucideIcon; href: string }
 
 export function NavMain({ items }: { items: NavItem[] }) {
   const pathname = usePathname()
@@ -28,7 +24,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
   return (
     <>
       {items.map((item) => {
-        if (item.isSection && item.label) {
+        if ("label" in item) {
           return (
             <SidebarGroup key={item.label} className="p-0 pt-5 first:pt-0">
               <SidebarGroupLabel className="p-0 text-xs font-medium text-sidebar-foreground uppercase">
@@ -36,9 +32,6 @@ export function NavMain({ items }: { items: NavItem[] }) {
               </SidebarGroupLabel>
             </SidebarGroup>
           )
-        }
-        if (!item.title) {
-          return null
         }
         const isActive = pathname === item.href
         return (
@@ -54,7 +47,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
                   )}
                 >
                   {item.icon && <item.icon />}
-                  <Link href={item.href ?? "#"} className="w-full">
+                  <Link href={item.href} className="w-full">
                     {item.title}
                   </Link>
                 </SidebarMenuButton>

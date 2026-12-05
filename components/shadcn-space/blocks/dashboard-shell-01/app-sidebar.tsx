@@ -21,17 +21,20 @@ import { LayoutDashboard, MessageSquare, Users } from "lucide-react"
 
 // The navigation of the platform: the dashboard, the chat and the members.
 // The members belong to the administrators.
-const navigation = (isAdmin: boolean): NavItem[] => [
-  { label: "Workspace", isSection: true },
-  { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-  { title: "Chat", icon: MessageSquare, href: "/chat" },
-  ...(isAdmin
+const navigation = (isAdmin: boolean): NavItem[] => {
+  const company: NavItem[] = isAdmin
     ? [
         { label: "Company", isSection: true },
         { title: "Members", icon: Users, href: "/admin/users" },
       ]
-    : []),
-]
+    : []
+  return [
+    { label: "Workspace", isSection: true },
+    { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+    { title: "Chat", icon: MessageSquare, href: "/chat" },
+    ...company,
+  ]
+}
 
 const AppSidebar = ({
   children,

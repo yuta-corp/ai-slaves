@@ -11,8 +11,8 @@ import { useEffect, useRef } from "react"
 // The pages of the platform and the labels that call to them. The two are
 // written down: the markup of the landing receives them, and they never
 // carry anything but the paths and the words of the platform.
-export type FlooCtaHref = "/sign-up" | "/sign-in" | "/chat"
-export type FlooCtaLabel = "Get started" | "Sign in" | "Open the chat"
+export type FlooCtaHref = "/sign-up" | "/chat"
+export type FlooCtaLabel = "Get started" | "Open the chat"
 
 export interface FlooLandingScrollProps {
   className?: string
@@ -176,7 +176,7 @@ const markup = ({ ctaHref, ctaLabel }: Story) => `${SYMBOLS}
       <div class="grass"></div>
     </div>
 
-    <nav class="nav" id="nav"><a class="logo" id="logo" href="/"><svg class="tile" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#0b0b0f"/><path fill="#fafafa" d="M5.4 3.6h3.1l3.5 6.1 3.5-6.1h3.1L12 15.2v5.2H8.9v-5.2z"/></svg><span class="wm"><span>AI Slaves</span></span></a><div class="pill"><a class="pb on" href="/chat" aria-label="The chat"><svg class="i"><use href="#grid"/></svg></a><a class="pb" href="https://yuta-corp-mg.vercel.app" aria-label="The website of Yuta Corporation"><svg class="i"><use href="#globe"/></svg></a><a class="pb" href="https://github.com/yuta-corp/ai-slaves" aria-label="The source code"><svg class="i"><use href="#github"/></svg></a><a class="pb" href="mailto:contact@yuta-corp.mg" aria-label="Write to Yuta Corporation"><svg class="i"><use href="#gmail"/></svg></a><a class="pb soft" href="/sign-in" aria-label="Sign in"><svg class="i"><use href="#user"/></svg></a></div><a class="wl" href="${ctaHref}">${ctaLabel}</a></nav>
+    <nav class="nav" id="nav"><a class="logo" id="logo" href="/"><svg class="tile" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#0b0b0f"/><path fill="#fafafa" d="M5.4 3.6h3.1l3.5 6.1 3.5-6.1h3.1L12 15.2v5.2H8.9v-5.2z"/></svg><span class="wm"><span>AI Slaves</span></span></a><div class="pill"><a class="pb on" href="/chat" aria-label="The chat"><svg class="i"><use href="#grid"/></svg></a><a class="pb" href="https://yuta-corp-mg.vercel.app" aria-label="The website of Yuta Corporation"><svg class="i"><use href="#globe"/></svg></a><a class="pb" href="https://github.com/yuta-corp/ai-slaves" aria-label="The source code"><svg class="i"><use href="#github"/></svg></a><a class="pb" href="mailto:contact@yuta-corp.mg" aria-label="Write to Yuta Corporation"><svg class="i"><use href="#gmail"/></svg></a><a class="pb soft" href="${ctaHref}" aria-label="Sign in"><svg class="i"><use href="#user"/></svg></a></div><a class="wl" href="${ctaHref}">${ctaLabel}</a></nav>
 
     <div class="badge" id="badge">Powered by <span class="mk"><svg class="i"><use href="#nvidia"/></svg></span><span class="mono">NVIDIA NIM</span></div>
     <h1 class="h1 serif" id="h1"><span>The AI workspace</span><span>of Yuta Corporation.</span><span>One platform, every agent.</span></h1>
