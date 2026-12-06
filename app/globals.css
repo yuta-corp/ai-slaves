@@ -51,84 +51,344 @@
 /* -------------------------------------------------------------------------- */
 /*  Palette — the 60/30/10 rule                                                */
 /*                                                                            */
-/*  The colours come from the landing page:                                    */
+/*  The colours come from the landing page. The names below are the source    */
+/*  of truth: every other colour is one of them, mixed or lightened.         */
 /*                                                                            */
-/*    60% — the canvas. The dominant colour: the background, the cards, the  */
-/*          sidebar. It carries the interface, it is never loud.             */
-/*    30% — the sky. The blue that fills the space between: the muted and    */
-/*          secondary surfaces, the borders, the quiet greys of the text.    */
-/*    10% — the olive. The accent, spent sparingly: the primary button, the  */
-/*          active state, the focus ring. The clay of the landing marks     */
-/*          the charts, its red the alerts.                                  */
+/*    60% — the canvas. #fdfdfd: the background, the cards, the quiet canvas  */
+/*          the interface stands on.                                          */
+/*    30% — the sky. #a7cbe0 and its tints: the sidebar, the muted and        */
+/*          secondary surfaces, the borders, the space between.              */
+/*    10% — the olive. #627e4a and #8fa17f: the primary button, the active    */
+/*          states, the focus ring. The clay of the landing marks the charts  */
+/*          and the model, its red the alerts.                                */
 /* -------------------------------------------------------------------------- */
 
 :root {
-    --background: oklch(0.994 0 89.9);
-    --foreground: oklch(0.191 0 89.9);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.191 0 89.9);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.191 0 89.9);
-    --primary: oklch(0.558 0.083 131.7);
-    --primary-foreground: oklch(0.994 0 89.9);
-    --secondary: oklch(0.962 0.014 255.5);
-    --secondary-foreground: oklch(0.191 0 89.9);
-    --muted: oklch(0.952 0.019 255.5);
-    --muted-foreground: oklch(0.643 0 89.9);
-    --accent: oklch(0.93 0.04 250);
-    --accent-foreground: oklch(0.191 0 89.9);
-    --destructive: oklch(0.511 0.109 21.6);
-    --border: oklch(0.943 0 89.9);
-    --input: oklch(0.943 0 89.9);
-    --ring: oklch(0.558 0.083 131.7);
-    --chart-1: oklch(0.558 0.083 131.7);
-    --chart-2: oklch(0.672 0.131 38.8);
-    --chart-3: oklch(0.747 0.094 265.8);
-    --chart-4: oklch(0.607 0.076 119.1);
-    --chart-5: oklch(0.511 0.109 21.6);
+    /* The palette of the landing page. */
+    --landing-canvas: #fdfdfd;
+    --landing-ink: #141414;
+    --landing-sky: #a7cbe0;
+    --landing-sky-soft: #e7f0fc;
+    --landing-olive: #8fa17f;
+    --landing-olive-deep: #627e4a;
+    --landing-clay: #d97757;
+    --landing-blue: #91ace9;
+    --landing-blue-ink: #3b55f0;
+    --landing-green: #7d8954;
+    --landing-red: #9b4a4a;
+    /* The greys of the landing: the text it reads with. */
+    --landing-grey: #8d8d8d;
+    --landing-grey-deep: #4a4a4a;
+
+    /* The shades the platform needs: the olive and the clay darkened with
+       the ink of the landing, so a small text stays readable. */
+    --olive-ink: color-mix(
+        in oklab,
+        var(--landing-olive-deep) 78%,
+        var(--landing-ink)
+    );
+    --clay-ink: color-mix(
+        in oklab,
+        var(--landing-clay) 72%,
+        var(--landing-ink)
+    );
+
+    --background: var(--landing-canvas);
+    --foreground: var(--landing-ink);
+    --card: #ffffff;
+    --card-foreground: var(--landing-ink);
+    --popover: #ffffff;
+    --popover-foreground: var(--landing-ink);
+    --primary: color-mix(
+        in oklab,
+        var(--landing-olive-deep) 90%,
+        var(--landing-ink)
+    );
+    --primary-foreground: var(--landing-canvas);
+    --secondary: var(--landing-sky-soft);
+    --secondary-foreground: var(--landing-ink);
+    --muted: var(--landing-sky-soft);
+    --muted-foreground: color-mix(
+        in oklab,
+        var(--landing-grey-deep) 60%,
+        var(--landing-grey)
+    );
+    --accent: color-mix(
+        in oklab,
+        var(--landing-sky) 42%,
+        var(--landing-canvas)
+    );
+    --accent-foreground: var(--landing-ink);
+    --destructive: var(--landing-red);
+    --border: color-mix(
+        in oklab,
+        var(--landing-sky) 28%,
+        var(--landing-canvas)
+    );
+    --input: color-mix(
+        in oklab,
+        var(--landing-sky) 28%,
+        var(--landing-canvas)
+    );
+    --ring: var(--landing-olive-deep);
+    --chart-1: var(--landing-olive-deep);
+    --chart-2: var(--landing-clay);
+    --chart-3: var(--landing-blue);
+    --chart-4: var(--landing-green);
+    --chart-5: var(--landing-red);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 89.9);
-    --sidebar-foreground: oklch(0.191 0 89.9);
-    --sidebar-primary: oklch(0.558 0.083 131.7);
-    --sidebar-primary-foreground: oklch(0.994 0 89.9);
-    --sidebar-accent: oklch(0.952 0.019 255.5);
-    --sidebar-accent-foreground: oklch(0.191 0 89.9);
-    --sidebar-border: oklch(0.943 0 89.9);
-    --sidebar-ring: oklch(0.558 0.083 131.7);
+    --sidebar: color-mix(
+        in oklab,
+        var(--landing-sky) 14%,
+        var(--landing-canvas)
+    );
+    --sidebar-foreground: var(--landing-ink);
+    --sidebar-primary: var(--landing-olive-deep);
+    --sidebar-primary-foreground: var(--landing-canvas);
+    --sidebar-accent: var(--landing-sky-soft);
+    --sidebar-accent-foreground: var(--landing-ink);
+    --sidebar-border: color-mix(
+        in oklab,
+        var(--landing-sky) 28%,
+        var(--landing-canvas)
+    );
+    --sidebar-ring: var(--landing-olive-deep);
 }
 
 .dark {
-    --background: oklch(0.191 0 89.9);
-    --foreground: oklch(0.994 0 89.9);
-    --card: oklch(0.235 0 89.9);
-    --card-foreground: oklch(0.994 0 89.9);
-    --popover: oklch(0.235 0 89.9);
-    --popover-foreground: oklch(0.994 0 89.9);
-    --primary: oklch(0.686 0.053 130.4);
-    --primary-foreground: oklch(0.191 0 89.9);
-    --secondary: oklch(0.27 0.012 250);
-    --secondary-foreground: oklch(0.962 0.014 255.5);
-    --muted: oklch(0.27 0.012 250);
-    --muted-foreground: oklch(0.72 0.02 250);
-    --accent: oklch(0.3 0.02 250);
-    --accent-foreground: oklch(0.962 0.014 255.5);
-    --destructive: oklch(0.62 0.16 21.6);
-    --border: oklch(0.994 0 89.9 / 12%);
-    --input: oklch(0.994 0 89.9 / 16%);
-    --ring: oklch(0.686 0.053 130.4);
-    --chart-1: oklch(0.686 0.053 130.4);
-    --chart-2: oklch(0.672 0.131 38.8);
-    --chart-3: oklch(0.747 0.094 265.8);
-    --chart-4: oklch(0.607 0.076 119.1);
-    --chart-5: oklch(0.62 0.16 21.6);
-    --sidebar: oklch(0.215 0 89.9);
-    --sidebar-foreground: oklch(0.994 0 89.9);
-    --sidebar-primary: oklch(0.686 0.053 130.4);
-    --sidebar-primary-foreground: oklch(0.191 0 89.9);
-    --sidebar-accent: oklch(0.27 0.012 250);
-    --sidebar-accent-foreground: oklch(0.994 0 89.9);
-    --sidebar-border: oklch(0.994 0 89.9 / 12%);
-    --sidebar-ring: oklch(0.686 0.053 130.4);
+    --background: var(--landing-ink);
+    --foreground: var(--landing-canvas);
+    --card: #1c1c1c;
+    --card-foreground: var(--landing-canvas);
+    --popover: #1c1c1c;
+    --popover-foreground: var(--landing-canvas);
+    --primary: var(--landing-olive);
+    --primary-foreground: var(--landing-ink);
+    --secondary: color-mix(
+        in oklab,
+        var(--landing-sky) 18%,
+        var(--landing-ink)
+    );
+    --secondary-foreground: var(--landing-canvas);
+    --muted: color-mix(
+        in oklab,
+        var(--landing-sky) 18%,
+        var(--landing-ink)
+    );
+    --muted-foreground: color-mix(
+        in oklab,
+        var(--landing-sky) 55%,
+        var(--landing-canvas)
+    );
+    --accent: color-mix(
+        in oklab,
+        var(--landing-sky) 24%,
+        var(--landing-ink)
+    );
+    --accent-foreground: var(--landing-canvas);
+    --destructive: color-mix(
+        in oklab,
+        var(--landing-red) 80%,
+        var(--landing-canvas)
+    );
+    --border: rgb(253 253 253 / 12%);
+    --input: rgb(253 253 253 / 16%);
+    --ring: var(--landing-olive);
+    --chart-1: var(--landing-olive);
+    --chart-2: var(--landing-clay);
+    --chart-3: var(--landing-blue);
+    --chart-4: var(--landing-green);
+    --chart-5: color-mix(
+        in oklab,
+        var(--landing-red) 80%,
+        var(--landing-canvas)
+    );
+    --sidebar: color-mix(
+        in oklab,
+        var(--landing-sky) 10%,
+        var(--landing-ink)
+    );
+    --sidebar-foreground: var(--landing-canvas);
+    --sidebar-primary: var(--landing-olive);
+    --sidebar-primary-foreground: var(--landing-ink);
+    --sidebar-accent: color-mix(
+        in oklab,
+        var(--landing-sky) 18%,
+        var(--landing-ink)
+    );
+    --sidebar-accent-foreground: var(--landing-canvas);
+    --sidebar-border: rgb(253 253 253 / 12%);
+    --sidebar-ring: var(--landing-olive);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  The answers of the agents follow the palette of the platform.              */
+/*                                                                            */
+/*  The OpenUI library brings its own blue. The generated answers take the    */
+/*  olive for the actions, the blue of the landing for the information, its   */
+/*  clay for the warnings and its red for the errors.                         */
+/* -------------------------------------------------------------------------- */
+
+:root:not([data-openui-theme="dark"]) {
+    --openui-background: var(--landing-canvas);
+    --openui-foreground: var(--landing-ink);
+    --openui-popover-background: #ffffff;
+    --openui-text-neutral-primary: var(--landing-ink);
+    --openui-text-neutral-secondary: #4a4a4a;
+    --openui-text-neutral-tertiary: #8d8d8d;
+    --openui-text-accent-primary: var(--landing-canvas);
+    --openui-sunk-light: rgb(167 203 224 / 12%);
+    --openui-sunk: rgb(167 203 224 / 18%);
+    --openui-sunk-deep: rgb(167 203 224 / 28%);
+    --openui-elevated-light: rgb(167 203 224 / 12%);
+    --openui-elevated: rgb(167 203 224 / 18%);
+    --openui-elevated-strong: rgb(167 203 224 / 32%);
+    --openui-highlight-subtle: rgb(20 20 20 / 3%);
+    --openui-highlight: rgb(20 20 20 / 5%);
+    --openui-highlight-strong: rgb(20 20 20 / 9%);
+    --openui-highlight-intense: rgb(20 20 20 / 18%);
+    --openui-inverted-background: var(--landing-ink);
+    --openui-interactive-accent-default: var(--landing-olive-deep);
+    --openui-interactive-accent-hover: var(--olive-ink);
+    --openui-interactive-accent-pressed: color-mix(
+        in oklab,
+        var(--landing-olive-deep) 70%,
+        var(--landing-ink)
+    );
+    --openui-interactive-accent-disabled: rgb(98 126 74 / 45%);
+    --openui-border-accent: rgb(98 126 74 / 25%);
+    --openui-border-accent-emphasis: var(--landing-olive-deep);
+    --openui-chat-user-response-bg: var(--landing-sky-soft);
+    --openui-chat-user-response-text: var(--landing-ink);
+    --openui-border-default: color-mix(
+        in oklab,
+        var(--landing-sky) 28%,
+        var(--landing-canvas)
+    );
+    --openui-border-interactive: rgb(20 20 20 / 12%);
+    --openui-border-interactive-emphasis: rgb(20 20 20 / 32%);
+    --openui-border-interactive-selected: var(--landing-ink);
+    --openui-info-background: var(--landing-sky-soft);
+    --openui-text-info-primary: var(--landing-blue-ink);
+    --openui-border-info-emphasis: var(--landing-blue);
+    --openui-success-background: rgb(125 137 84 / 14%);
+    --openui-text-success-primary: var(--olive-ink);
+    --openui-border-success-emphasis: var(--landing-green);
+    --openui-alert-background: rgb(217 119 87 / 14%);
+    --openui-text-alert-primary: var(--clay-ink);
+    --openui-border-alert-emphasis: var(--landing-clay);
+    --openui-danger-background: rgb(155 74 74 / 12%);
+    --openui-text-danger-primary: var(--landing-red);
+    --openui-text-danger-tertiary: color-mix(
+        in oklab,
+        var(--landing-red) 70%,
+        var(--landing-canvas)
+    );
+    --openui-border-danger: rgb(155 74 74 / 30%);
+    --openui-border-danger-emphasis: var(--landing-red);
+    --openui-interactive-destructive-default: rgb(155 74 74 / 4%);
+    --openui-interactive-destructive-hover: rgb(155 74 74 / 10%);
+    --openui-interactive-destructive-disabled: rgb(155 74 74 / 4%);
+    --openui-interactive-destructive-accent-default: var(--landing-red);
+    --openui-interactive-destructive-accent-hover: var(--clay-ink);
+    --openui-interactive-destructive-accent-pressed: color-mix(
+        in oklab,
+        var(--landing-red) 80%,
+        var(--landing-ink)
+    );
+    --openui-interactive-destructive-accent-disabled: rgb(155 74 74 / 45%);
+    /* The palette has no pink nor purple: they take the sky and the olive. */
+    --openui-purple-background: rgb(98 126 74 / 12%);
+    --openui-text-purple-primary: var(--landing-olive-deep);
+}
+
+:root[data-openui-theme="dark"] {
+    --openui-background: var(--landing-ink);
+    --openui-foreground: var(--landing-canvas);
+    --openui-popover-background: #1c1c1c;
+    --openui-text-neutral-primary: var(--landing-canvas);
+    --openui-text-neutral-secondary: rgb(253 253 253 / 70%);
+    --openui-text-neutral-tertiary: rgb(253 253 253 / 45%);
+    --openui-text-accent-primary: var(--landing-ink);
+    --openui-sunk-light: rgb(167 203 224 / 6%);
+    --openui-sunk: rgb(167 203 224 / 10%);
+    --openui-sunk-deep: rgb(167 203 224 / 16%);
+    --openui-elevated-light: rgb(167 203 224 / 6%);
+    --openui-elevated: rgb(167 203 224 / 10%);
+    --openui-elevated-strong: rgb(167 203 224 / 18%);
+    --openui-highlight-subtle: rgb(253 253 253 / 4%);
+    --openui-highlight: rgb(253 253 253 / 7%);
+    --openui-highlight-strong: rgb(253 253 253 / 12%);
+    --openui-highlight-intense: rgb(253 253 253 / 22%);
+    --openui-inverted-background: var(--landing-canvas);
+    --openui-interactive-accent-default: var(--landing-olive);
+    --openui-interactive-accent-hover: color-mix(
+        in oklab,
+        var(--landing-olive) 85%,
+        var(--landing-canvas)
+    );
+    --openui-interactive-accent-pressed: color-mix(
+        in oklab,
+        var(--landing-olive) 70%,
+        var(--landing-canvas)
+    );
+    --openui-interactive-accent-disabled: rgb(143 161 127 / 45%);
+    --openui-border-accent: rgb(143 161 127 / 25%);
+    --openui-border-accent-emphasis: var(--landing-olive);
+    --openui-chat-user-response-bg: color-mix(
+        in oklab,
+        var(--landing-sky) 18%,
+        var(--landing-ink)
+    );
+    --openui-chat-user-response-text: var(--landing-canvas);
+    --openui-border-default: rgb(253 253 253 / 12%);
+    --openui-border-interactive: rgb(253 253 253 / 16%);
+    --openui-border-interactive-emphasis: rgb(253 253 253 / 38%);
+    --openui-border-interactive-selected: var(--landing-canvas);
+    --openui-info-background: rgb(145 172 233 / 14%);
+    --openui-text-info-primary: var(--landing-blue);
+    --openui-border-info-emphasis: var(--landing-blue);
+    --openui-success-background: rgb(125 137 84 / 16%);
+    --openui-text-success-primary: var(--landing-olive);
+    --openui-border-success-emphasis: var(--landing-green);
+    --openui-alert-background: rgb(217 119 87 / 16%);
+    --openui-text-alert-primary: color-mix(
+        in oklab,
+        var(--landing-clay) 85%,
+        var(--landing-canvas)
+    );
+    --openui-border-alert-emphasis: var(--landing-clay);
+    --openui-danger-background: rgb(155 74 74 / 18%);
+    --openui-text-danger-primary: color-mix(
+        in oklab,
+        var(--landing-red) 70%,
+        var(--landing-canvas)
+    );
+    --openui-text-danger-tertiary: color-mix(
+        in oklab,
+        var(--landing-red) 40%,
+        var(--landing-canvas)
+    );
+    --openui-border-danger: rgb(155 74 74 / 30%);
+    --openui-border-danger-emphasis: var(--landing-red);
+    --openui-interactive-destructive-default: rgb(155 74 74 / 6%);
+    --openui-interactive-destructive-hover: rgb(155 74 74 / 12%);
+    --openui-interactive-destructive-disabled: rgb(155 74 74 / 6%);
+    --openui-interactive-destructive-accent-default: var(--landing-red);
+    --openui-interactive-destructive-accent-hover: color-mix(
+        in oklab,
+        var(--landing-red) 70%,
+        var(--landing-canvas)
+    );
+    --openui-interactive-destructive-accent-pressed: color-mix(
+        in oklab,
+        var(--landing-red) 55%,
+        var(--landing-ink)
+    );
+    --openui-interactive-destructive-accent-disabled: rgb(155 74 74 / 45%);
+    /* The palette has no pink nor purple: they take the sky and the olive. */
+    --openui-purple-background: rgb(143 161 127 / 14%);
+    --openui-text-purple-primary: var(--landing-olive);
 }
 
 @layer base {

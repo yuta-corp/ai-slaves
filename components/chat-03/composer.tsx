@@ -75,7 +75,7 @@ export function Composer({
         {attachment && (
           <div className={cn(swap, "flex")}>
             <div className="flex h-12 items-center gap-2.5 rounded-xl border border-border bg-muted/50 pr-3 pl-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive/10 font-mono text-[9px] font-semibold tracking-[0.04em] text-destructive">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-[9px] font-semibold tracking-[0.04em] text-foreground">
                 {attachment.kind}
               </span>
               <span className="flex flex-col gap-1">
