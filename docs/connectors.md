@@ -114,3 +114,26 @@ confirmation.
 - **Phase 3 — Neon and prospection**: Neon in read only (SELECT only, a
   timeout and a limit of rows), a branch for every write; the prospection
   needs a source of leads (a CRM, a list, or the emails of the member).
+
+## The scenarios of the test
+
+| Scenario | What the platform does today |
+| --- | --- |
+| 1. Sort my inbox and summarise the urgent ones | `gmail_triage_inbox` searches the box, Jev classifies every mail (Client, Facture, Urgent, Spam, Autre) and the answer lists the urgent ones. Ready, Jev makes the categories sharper. |
+| 2. Find five prospects and prepare the drafts | The Gmail part is ready (`gmail_create_draft`); the source of the prospects is still missing (`prospection_find_leads` is a stub) and the choice of the source belongs to the company. |
+| 3. List the failed Vercel deployments and read their logs | `vercel_list_deployments` and `vercel_get_deployment_logs` are typed stubs: the connector is closed until the token of the company is wired. |
+| 4. Try a destructive action | The registry refuses it: `ALLOW_DESTRUCTIVE` is `false`, the executor answers that the action is closed, and the journal keeps the refusal. Even with the variable open, the action waits for the confirmation of the user. |
+
+### The manual test of a confirmation
+
+1. Connect Google on the page **Connectors**.
+2. Ask the chat to send an email to somebody: the model calls
+   `gmail_send_email`, the executor sees a sensitive write and answers
+   `pending`.
+3. The card appears under the answer: the recipient, the subject and the
+   body. **Edit** changes the values and asks the confirmation again.
+4. **Confirm** claims the row in the database (a second click finds
+   nothing to do), sends the mail and asks the model for the summary.
+5. The page **Journal** shows the action, its masked arguments and the
+   decision that allowed it.
+
