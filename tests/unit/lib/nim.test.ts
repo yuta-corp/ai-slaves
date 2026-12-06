@@ -46,11 +46,12 @@ describe("chatCompletion", () => {
       content: "ready",
       reasoning: null,
       model: "nvidia/nemotron-3-nano-30b-a3b",
+      toolCalls: [],
     })
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe("https://integrate.api.nvidia.com/v1/chat/completions")
-    expect((init.headers as Record<string, string>).Authorization).toBe(
+    expect(new Headers(init.headers as HeadersInit).get("Authorization")).toBe(
       "Bearer nvapi-test-key"
     )
     expect(JSON.parse(init.body as string)).toEqual({

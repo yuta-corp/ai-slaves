@@ -48,6 +48,72 @@ model User {
   accounts      Account[]
   projects      Project[]
   conversations Conversation[]
+  google        GoogleConnection?
+  pendingActions PendingAction[]
+  auditLogs     AuditLog[]
+}
+
+// The Google account of a member: the refresh token is encrypted on the
+// server and the access token is never written to the database.
+model GoogleConnection {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  googleEmail    String?
+  encryptedToken String
+  scopes         String
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+// An action the model wants to run: it waits for the confirmation of the
+// user before it sends a mail, labels a mail or creates a document.
+model PendingAction {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // The answer that asked for the action.
+  messageId String
+  tool      String
+  arguments Json
+  // The detail the confirmation card shows.
+  summary   Json
+  status    ActionStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  executedAt DateTime?
+
+  @@index([userId, status])
+  @@index([conversationId])
+}
+
+// The journal of the agent: what it did, with which arguments and with
+// which decision. It never carries a token and never the content of an
+// email.
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connector String
+  action    String
+  arguments Json
+  decision  Json?
+  status    String
+  result    Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum ActionStatus {
+  PENDING
+  EXECUTING
+  EXECUTED
+  CANCELLED
+  FAILED
 }
 
 model Session {
@@ -136,6 +202,7 @@ model Conversation {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   messages   Message[]
+  pendingActions PendingAction[]
 
   @@index([userId])
 }

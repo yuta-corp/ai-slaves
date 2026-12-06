@@ -42,6 +42,9 @@ import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { questionFromAction } from "@/lib/openui-action"
 import { NIM_MODELS } from "@/lib/nim-models"
+import type { AgentStep } from "@/lib/agent-types"
+import type { ActionSummary } from "@/lib/connectors/types"
+import type { ActionResolution } from "@/components/chat-03/confirmation-card"
 
 type ChatResponse = {
   conversationId: string
@@ -49,6 +52,12 @@ type ChatResponse = {
   userMessageId: string
   reply: string
   reasoning: string | null
+  steps: AgentStep[]
+  pending: {
+    id: string | null
+    tool: string
+    summary: ActionSummary
+  } | null
 }
 
 type AskOptions = {
@@ -193,6 +202,15 @@ export default function Chat03() {
         thought: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
         streaming: false,
         error: undefined,
+        steps: payload.steps,
+        pending:
+          payload.pending && payload.pending.id
+            ? {
+                id: payload.pending.id,
+                tool: payload.pending.tool,
+                summary: payload.pending.summary,
+              }
+            : undefined,
       }))
       setThreads((prev) =>
         prev.map((t) =>
@@ -308,6 +326,34 @@ export default function Chat03() {
     if (event.type === "continue_conversation") {
       send(questionFromAction(event), "send")
     }
+  }
+
+  // The user confirmed, modified or cancelled an action: the card leaves and
+  // the answer of the agent comes in.
+  const onActionResolved = (result: ActionResolution) => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.turns.some((turn) => turn.pending)
+          ? {
+              ...t,
+              updated: "now",
+              group: "today",
+              turns: [
+                ...t.turns.map((turn) =>
+                  turn.pending ? { ...turn, pending: undefined } : turn
+                ),
+                {
+                  id: crypto.randomUUID(),
+                  role: "assistant" as const,
+                  text: result.reply,
+                  messageId: result.messageId,
+                  day: "today" as const,
+                },
+              ],
+            }
+          : t
+      )
+    )
   }
 
   const retry = (turnId: string, next?: string) => {
@@ -562,6 +608,7 @@ export default function Chat03() {
         <Conversation
           altModel={modelLabel(altModel)}
           onAction={onAction}
+          onActionResolved={onActionResolved}
           onEdit={edit}
           onOpen={setActiveId}
           onRetry={retry}

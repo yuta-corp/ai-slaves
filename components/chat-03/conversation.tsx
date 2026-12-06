@@ -27,6 +27,13 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
 import { OpenUIMessage } from "@/components/chat-03/openui-message"
+import { AgentSteps } from "@/components/chat-03/agent-steps"
+import {
+  ConfirmationCard,
+  type ActionResolution,
+} from "@/components/chat-03/confirmation-card"
+import type { AgentStep } from "@/lib/agent-types"
+import type { ActionSummary } from "@/lib/connectors/types"
 import { cn } from "@/lib/utils"
 
 export type Turn = {
@@ -40,6 +47,14 @@ export type Turn = {
   streaming?: boolean
   error?: boolean
   day?: Thread["group"]
+  /** The calls the agent made while it answered. */
+  steps?: AgentStep[]
+  /** The action that waits for the confirmation of the user. */
+  pending?: {
+    id: string
+    tool: string
+    summary: ActionSummary
+  }
 }
 
 export type Thread = {
@@ -68,6 +83,8 @@ type Props = {
   onRetry: (turnId: string, model?: string) => void
   /** A click in a generated answer: the chat turns it into a new question. */
   onAction?: (event: ActionEvent) => void
+  /** The user confirmed, modified or cancelled an action. */
+  onActionResolved?: (result: ActionResolution) => void
 }
 
 export function Conversation({
@@ -78,6 +95,7 @@ export function Conversation({
   onEdit,
   onRetry,
   onAction,
+  onActionResolved,
 }: Props) {
   if (!thread) {
     return (
@@ -252,6 +270,16 @@ export function Conversation({
                             <OpenUIMessage
                               onAction={onAction}
                               text={turn.text}
+                            />
+                          )}
+                          {turn.steps && turn.steps.length > 0 && (
+                            <AgentSteps steps={turn.steps} />
+                          )}
+                          {turn.pending && onActionResolved && (
+                            <ConfirmationCard
+                              actionId={turn.pending.id}
+                              onResolved={onActionResolved}
+                              summary={turn.pending.summary}
                             />
                           )}
                           {!turn.streaming && (

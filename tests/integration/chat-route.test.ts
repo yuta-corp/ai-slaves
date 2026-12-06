@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { OPENUI_SYSTEM_PROMPT } from "@/lib/openui-prompt"
+import { agentSystemPrompt } from "@/lib/agent"
 
 const hasDb = Boolean(process.env.DATABASE_URL)
 
-const SYSTEM_PROMPT = OPENUI_SYSTEM_PROMPT
+// The prompt of the platform: the identity of the agent and the component
+// library.
+const SYSTEM_PROMPT = agentSystemPrompt()
 
 const USER = "user-a"
 const OTHER_USER = "user-b"
