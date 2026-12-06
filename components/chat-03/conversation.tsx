@@ -232,7 +232,7 @@ export function Conversation({
                                   "group/thought flex w-fit items-center gap-2 rounded-md text-[13px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                                   turn.streaming &&
                                     !turn.text &&
-                                    "shimmer text-primary"
+                                    "text-primary"
                                 )}
                               >
                                 <IconChevronRight
