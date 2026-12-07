@@ -100,7 +100,7 @@ export function Conversation({
   if (!thread) {
     return (
       <div className="flex grow items-center justify-center px-8">
-        <div className={cn(enter, "flex w-full max-w-160 flex-col gap-10")}>
+        <div className={cn(enter, "flex w-full max-w-192 flex-col gap-10")}>
           <div className="flex flex-col gap-1.5">
             <h1 className="text-[34px]/10 font-semibold tracking-[-0.025em]">
               Where were we?
@@ -157,7 +157,7 @@ export function Conversation({
     <MessageScrollerProvider autoScroll>
       <MessageScroller className="grow">
         <MessageScrollerViewport>
-          <MessageScrollerContent className="mx-auto w-full max-w-160 gap-4.5 px-4 pt-6 pb-4">
+          <MessageScrollerContent className="mx-auto w-full max-w-192 gap-4.5 px-4 pt-6 pb-4">
             {thread.turns.map((turn, i) => {
               const day = turn.day ?? thread.group
               const prev = thread.turns[i - 1]
@@ -268,6 +268,7 @@ export function Conversation({
                           )}
                           {turn.text && (
                             <OpenUIMessage
+                              isStreaming={turn.streaming}
                               onAction={onAction}
                               text={turn.text}
                             />

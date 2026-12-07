@@ -142,3 +142,190 @@
     @apply font-sans;
     }
 }
+
+/* -------------------------------------------------------------------------- */
+/*  The generated answers — the calm surface of ChatGPT                       */
+/*                                                                            */
+/*  The answers are OpenUI programs. Their own layer carries a warm, blue     */
+/*  theme: the platform overrides it with the monochrome surface of a chat    */
+/*  assistant — white cards, a hairline border, black actions, one blue for   */
+/*  the links. The chrome of the application keeps its palette.               */
+/* -------------------------------------------------------------------------- */
+
+:root {
+    --openui-background: #ffffff;
+    --openui-foreground: #ffffff;
+    --openui-popover-background: #ffffff;
+
+    --openui-sunk-light: rgb(13 13 13 / 0.02);
+    --openui-sunk: rgb(13 13 13 / 0.04);
+    --openui-sunk-deep: rgb(13 13 13 / 0.06);
+
+    --openui-elevated-light: rgb(13 13 13 / 0.03);
+    --openui-elevated: rgb(13 13 13 / 0.06);
+    --openui-elevated-strong: rgb(13 13 13 / 0.1);
+    --openui-elevated-intense: rgb(13 13 13 / 0.16);
+    --openui-overlay: rgb(0 0 0 / 0.4);
+
+    --openui-highlight-subtle: rgb(13 13 13 / 0.02);
+    --openui-highlight: rgb(13 13 13 / 0.05);
+    --openui-highlight-strong: rgb(13 13 13 / 0.08);
+    --openui-highlight-intense: rgb(13 13 13 / 0.12);
+
+    --openui-inverted-background: #0d0d0d;
+
+    --openui-info-background: rgb(37 99 235 / 0.08);
+    --openui-success-background: rgb(22 163 74 / 0.08);
+    --openui-alert-background: rgb(217 119 6 / 0.1);
+    --openui-danger-background: rgb(220 38 38 / 0.08);
+    --openui-purple-background: rgb(124 58 237 / 0.08);
+    --openui-pink-background: rgb(219 39 119 / 0.08);
+
+    --openui-text-neutral-primary: #0d0d0d;
+    --openui-text-neutral-secondary: rgb(13 13 13 / 0.62);
+    --openui-text-neutral-tertiary: rgb(13 13 13 / 0.38);
+    --openui-text-neutral-link: #0d6efd;
+    --openui-text-brand: #0d6efd;
+    --openui-text-white: #ffffff;
+    --openui-text-black: #000000;
+    --openui-text-accent-primary: #ffffff;
+    --openui-text-accent-secondary: rgb(255 255 255 / 0.72);
+    --openui-text-accent-tertiary: rgb(255 255 255 / 0.5);
+
+    --openui-text-success-primary: #166534;
+    --openui-text-success-inverted: #dcfce7;
+    --openui-text-alert-primary: #92400e;
+    --openui-text-alert-inverted: #fef3c7;
+    --openui-text-danger-primary: #b42318;
+    --openui-text-danger-secondary: #d92d20;
+    --openui-text-danger-tertiary: #f04438;
+    --openui-text-danger-inverted-primary: #fef3f2;
+    --openui-text-danger-inverted-secondary: rgb(254 243 242 / 0.6);
+    --openui-text-danger-inverted-tertiary: rgb(254 243 242 / 0.4);
+    --openui-text-info-primary: #1d4ed8;
+    --openui-text-info-inverted: #dbeafe;
+    --openui-text-pink-primary: #be185d;
+    --openui-text-pink-inverted: #fce7f3;
+    --openui-text-purple-primary: #6d28d9;
+    --openui-text-purple-inverted: #ede9fe;
+
+    --openui-interactive-accent-default: #0d0d0d;
+    --openui-interactive-accent-hover: #2f2f2f;
+    --openui-interactive-accent-pressed: #000000;
+    --openui-interactive-accent-disabled: rgb(13 13 13 / 0.35);
+    --openui-interactive-destructive-default: rgb(220 38 38 / 0.06);
+    --openui-interactive-destructive-hover: rgb(220 38 38 / 0.1);
+    --openui-interactive-destructive-pressed: rgb(220 38 38 / 0.14);
+    --openui-interactive-destructive-disabled: rgb(220 38 38 / 0.04);
+    --openui-interactive-destructive-accent-default: #dc2626;
+    --openui-interactive-destructive-accent-hover: #ef4444;
+    --openui-interactive-destructive-accent-pressed: #b91c1c;
+    --openui-interactive-destructive-accent-disabled: rgb(220 38 38 / 0.4);
+
+    --openui-border-default: rgb(13 13 13 / 0.08);
+    --openui-border-interactive: rgb(13 13 13 / 0.12);
+    --openui-border-interactive-emphasis: rgb(13 13 13 / 0.24);
+    --openui-border-interactive-selected: #0d0d0d;
+    --openui-border-accent: rgb(13 13 13 / 0.1);
+    --openui-border-accent-emphasis: #0d0d0d;
+    --openui-border-info: rgb(37 99 235 / 0.15);
+    --openui-border-info-emphasis: #2563eb;
+    --openui-border-alert: rgb(217 119 6 / 0.2);
+    --openui-border-alert-emphasis: #d97706;
+    --openui-border-success: rgb(22 163 74 / 0.2);
+    --openui-border-success-emphasis: #16a34a;
+    --openui-border-danger: rgb(220 38 38 / 0.2);
+    --openui-border-danger-emphasis: #dc2626;
+
+    --openui-chat-user-response-text: #0d0d0d;
+
+    /* The body of an answer reads like a conversation, not a dashboard. */
+    --openui-text-body-default: 400 16px/1.6 var(--font-sans), sans-serif;
+    --openui-text-body-default-letter-spacing: -0.011em;
+}
+
+:root[data-openui-theme="dark"] {
+    --openui-background: #0d0d0d;
+    --openui-foreground: #171717;
+    --openui-popover-background: #171717;
+
+    --openui-sunk-light: rgb(255 255 255 / 0.02);
+    --openui-sunk: rgb(255 255 255 / 0.04);
+    --openui-sunk-deep: rgb(255 255 255 / 0.06);
+
+    --openui-elevated-light: rgb(255 255 255 / 0.03);
+    --openui-elevated: rgb(255 255 255 / 0.06);
+    --openui-elevated-strong: rgb(255 255 255 / 0.1);
+    --openui-elevated-intense: rgb(255 255 255 / 0.16);
+    --openui-overlay: rgb(0 0 0 / 0.6);
+
+    --openui-highlight-subtle: rgb(255 255 255 / 0.02);
+    --openui-highlight: rgb(255 255 255 / 0.05);
+    --openui-highlight-strong: rgb(255 255 255 / 0.08);
+    --openui-highlight-intense: rgb(255 255 255 / 0.12);
+
+    --openui-inverted-background: #ececec;
+
+    --openui-text-neutral-primary: #ececec;
+    --openui-text-neutral-secondary: rgb(236 236 236 / 0.65);
+    --openui-text-neutral-tertiary: rgb(236 236 236 / 0.38);
+    --openui-text-neutral-link: #7ab7ff;
+    --openui-text-brand: #7ab7ff;
+    --openui-text-accent-primary: #0d0d0d;
+    --openui-text-accent-secondary: rgb(13 13 13 / 0.72);
+    --openui-text-accent-tertiary: rgb(13 13 13 / 0.5);
+
+    --openui-text-success-primary: #86efac;
+    --openui-text-success-inverted: #052e16;
+    --openui-text-alert-primary: #fcd34d;
+    --openui-text-alert-inverted: #451a03;
+    --openui-text-danger-primary: #fca5a5;
+    --openui-text-danger-secondary: #f87171;
+    --openui-text-danger-tertiary: #ef4444;
+    --openui-text-danger-inverted-primary: #450a0a;
+    --openui-text-danger-inverted-secondary: rgb(69 10 10 / 0.6);
+    --openui-text-danger-inverted-tertiary: rgb(69 10 10 / 0.4);
+    --openui-text-info-primary: #93c5fd;
+    --openui-text-info-inverted: #172554;
+    --openui-text-pink-primary: #f9a8d4;
+    --openui-text-pink-inverted: #500724;
+    --openui-text-purple-primary: #c4b5fd;
+    --openui-text-purple-inverted: #2e1065;
+
+    --openui-interactive-accent-default: #ececec;
+    --openui-interactive-accent-hover: #ffffff;
+    --openui-interactive-accent-pressed: #d4d4d4;
+    --openui-interactive-accent-disabled: rgb(236 236 236 / 0.35);
+    --openui-interactive-destructive-default: rgb(248 113 113 / 0.08);
+    --openui-interactive-destructive-hover: rgb(248 113 113 / 0.14);
+    --openui-interactive-destructive-pressed: rgb(248 113 113 / 0.2);
+    --openui-interactive-destructive-disabled: rgb(248 113 113 / 0.05);
+    --openui-interactive-destructive-accent-default: #ef4444;
+    --openui-interactive-destructive-accent-hover: #f87171;
+    --openui-interactive-destructive-accent-pressed: #dc2626;
+    --openui-interactive-destructive-accent-disabled: rgb(239 68 68 / 0.4);
+
+    --openui-border-default: rgb(255 255 255 / 0.1);
+    --openui-border-interactive: rgb(255 255 255 / 0.16);
+    --openui-border-interactive-emphasis: rgb(255 255 255 / 0.28);
+    --openui-border-interactive-selected: #ececec;
+    --openui-border-accent: rgb(255 255 255 / 0.12);
+    --openui-border-accent-emphasis: #ececec;
+    --openui-border-info: rgb(147 197 253 / 0.2);
+    --openui-border-info-emphasis: #93c5fd;
+    --openui-border-alert: rgb(252 211 77 / 0.24);
+    --openui-border-alert-emphasis: #fcd34d;
+    --openui-border-success: rgb(134 239 172 / 0.24);
+    --openui-border-success-emphasis: #86efac;
+    --openui-border-danger: rgb(248 113 113 / 0.24);
+    --openui-border-danger-emphasis: #f87171;
+
+    --openui-chat-user-response-text: #ececec;
+}
+
+/* The root card of an answer lines up with the text of the conversation:
+   no extra side padding, like a paragraph of ChatGPT. */
+.openui-answer .openui-card-clear {
+    padding-left: 0;
+    padding-right: 0;
+}
