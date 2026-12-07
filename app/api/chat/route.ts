@@ -115,9 +115,9 @@ function canAccess(conversation: ConversationRow, access: Access) {
 
 // The sources of the web search, ready for the model. The search runs only
 // when the user asks for it, and a failure must not break the answer.
-async function webSources(question: string) {
+async function webSources(question: string, signal?: AbortSignal) {
   try {
-    const results = await searchWeb(question)
+    const results = await searchWeb(question, signal)
     return results.length > 0 ? formatResults(results) : ""
   } catch (error) {
     console.error("chat: Tavily search failed", error)
@@ -475,7 +475,8 @@ export async function POST(request: Request) {
   }
 
   const plan = async (onEvent?: (event: AgentStreamEvent) => void) => {
-    const sources = body.search === true ? await webSources(question) : ""
+    const sources =
+      body.search === true ? await webSources(question, request.signal) : ""
     const context = [
       ...history.map(toNimMessage),
       ...(createUserMessage

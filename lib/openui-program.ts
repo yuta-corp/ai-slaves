@@ -5,6 +5,14 @@ export function isProgram(text: string) {
   return /^\s*root\s*=/m.test(text)
 }
 
+// While the answer arrives, the text may still become a program: only the
+// keyword `root` decides. Until it is complete, neither the card nor a
+// paragraph can be shown, or the answer would flicker between the two.
+export function isProgramPending(text: string) {
+  const head = text.trimStart().replace(/\s+/g, "").slice(0, 5)
+  return "root=".startsWith(head)
+}
+
 // A program the library cannot draw still carries the strings of its answer:
 // the raw code never reaches the screen. The identifiers, the enums and the
 // urls are dropped, the prose stays.

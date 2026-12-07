@@ -161,7 +161,17 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
     ...input.messages,
   ]
 
+  // The text of a round that ends on a tool call was not the answer: it is
+  // taken back when the next round starts, so the answer never blinks away
+  // while the tool runs.
+  let resetPending = false
+
   for (let step = 0; step < MAX_STEPS; step++) {
+    if (resetPending) {
+      input.onEvent?.({ type: "reset" })
+      resetPending = false
+    }
+
     const request = {
       model: input.model.id,
       maxTokens: input.model.maxTokens,
@@ -185,7 +195,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
       : await chatCompletion(request)
 
     if (completion.toolCalls.length > 0 && streamed) {
-      input.onEvent?.({ type: "reset" })
+      resetPending = true
     }
 
     if (completion.toolCalls.length === 0) {
@@ -273,6 +283,12 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
         tool_call_id: call.id,
       })
     }
+  }
+
+  // The loop ends on its limit: the text of the last round is not the
+  // answer either, so it goes back before the answer arrives.
+  if (resetPending) {
+    input.onEvent?.({ type: "reset" })
   }
 
   return {

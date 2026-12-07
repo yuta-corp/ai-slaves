@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Renderer, type ActionEvent } from "@openuidev/react-lang"
 
 import { library } from "@/lib/openui"
-import { isProgram, readableText } from "@/lib/openui-program"
+import { isProgram, isProgramPending, readableText } from "@/lib/openui-program"
 
 type Props = {
   text: string
@@ -38,13 +38,13 @@ export function OpenUIMessage({ text, isStreaming = false, onAction }: Props) {
     )
   }
 
-  // A plain answer stays a paragraph, and streams as one.
+  // A plain answer stays a paragraph, and it streams as it arrives. Only the
+  // first words, while the answer may still become a program, wait.
   if (!isProgram(text)) {
-    return isStreaming ? (
-      <Skeleton />
-    ) : (
-      <p className="text-[15px]/6 whitespace-pre-wrap">{text}</p>
-    )
+    if (isStreaming && isProgramPending(text)) {
+      return <Skeleton />
+    }
+    return <p className="text-[15px]/6 whitespace-pre-wrap">{text}</p>
   }
 
   return (
