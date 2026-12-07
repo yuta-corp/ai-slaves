@@ -3,7 +3,6 @@
 import { IconAlertCircle, IconCheck, IconLoader } from "@tabler/icons-react"
 
 import type { AgentStep } from "@/lib/agent-types"
-import { cn } from "@/lib/utils"
 
 // The calls the agent made while it answered: the user sees what ran, what
 // was refused and what waits for a confirmation.
@@ -24,12 +23,7 @@ export function AgentSteps({ steps }: { steps: AgentStep[] }) {
             <IconLoader className="size-3.5 shrink-0 text-primary" stroke={2} />
           ) : (
             <IconAlertCircle
-              className={cn(
-                "size-3.5 shrink-0",
-                step.status === "blocked"
-                  ? "text-destructive"
-                  : "text-destructive"
-              )}
+              className="size-3.5 shrink-0 text-destructive"
               stroke={2}
             />
           )}

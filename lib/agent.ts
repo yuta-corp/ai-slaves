@@ -1,13 +1,14 @@
 import { AGENT_SYSTEM_PROMPT } from "@/lib/agent-prompt"
 import type { AgentPending, AgentStep } from "@/lib/agent-types"
-import { toolsFor } from "@/lib/connectors/registry"
-import type { ConnectorId } from "@/lib/connectors/types"
+import { ACTIONS, actionById, toolsFor } from "@/lib/connectors/registry"
+import type { ActionDefinition, ConnectorId } from "@/lib/connectors/types"
 import { executeAction } from "@/lib/executor"
 import {
   CONFIDENCE_THRESHOLD,
   jevConfigured,
   needsClarification,
   routeIntent,
+  selectAction as selectActionFromJev,
 } from "@/lib/jev"
 import { chatCompletion, type NimMessage } from "@/lib/nim"
 import { OPENUI_SYSTEM_PROMPT } from "@/lib/openui-prompt"
@@ -57,6 +58,22 @@ function parseArguments(raw: string): unknown {
   } catch {
     return null
   }
+}
+
+// Jev picks the action of the registry. It answers null when it is not
+// configured or when it is not sure: the model then keeps its choice.
+async function selectAction(question: string, action: ActionDefinition) {
+  if (!jevConfigured()) {
+    return null
+  }
+  const candidates = ACTIONS.filter(
+    (candidate) => candidate.connector === action.connector
+  ).map((candidate) => candidate.id)
+  const verdict = await selectActionFromJev(question, candidates)
+  if (!verdict || verdict.confidence < CONFIDENCE_THRESHOLD) {
+    return null
+  }
+  return verdict
 }
 
 // The answer that stands for the model when it only asks for an action.
@@ -144,8 +161,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
           : undefined,
     })
 
-    const call = completion.toolCalls[0]
-    if (!call) {
+    if (completion.toolCalls.length === 0) {
       return {
         content: completion.content,
         reasoning: completion.reasoning,
@@ -154,69 +170,82 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
       }
     }
 
-    const outcome = await executeAction({
-      userId: input.userId,
-      conversationId: input.conversationId,
-      actionId: call.name,
-      input: parseArguments(call.arguments),
-    })
-
-    if (outcome.status === "pending") {
-      steps.push({
-        action: call.name,
-        connector: call.name.split("_")[0],
-        status: "pending",
-        detail: "Waiting for the confirmation of the user",
-      })
-      return {
-        content: completion.content || pendingText,
-        reasoning: completion.reasoning,
-        steps,
-        pending: {
-          tool: call.name,
-          summary: outcome.summary,
-          arguments: outcome.input,
-        },
-      }
-    }
-
-    const detail =
-      outcome.status === "executed"
-        ? "Done"
-        : outcome.status === "blocked"
-          ? outcome.reason
-          : outcome.reason
-    steps.push({
-      action: call.name,
-      connector: call.name.split("_")[0],
-      status:
-        outcome.status === "executed"
-          ? "done"
-          : outcome.status === "blocked"
-            ? "blocked"
-            : "failed",
-      detail,
-    })
-
+    // The turn of the assistant carries every call of the model.
     conversation.push({
       role: "assistant",
       content: completion.content || null,
-      tool_calls: [
-        {
-          id: call.id,
-          type: "function",
-          function: { name: call.name, arguments: call.arguments },
-        },
-      ],
+      tool_calls: completion.toolCalls.map((toolCall) => ({
+        id: toolCall.id,
+        type: "function" as const,
+        function: { name: toolCall.name, arguments: toolCall.arguments },
+      })),
     })
-    conversation.push({
-      role: "tool",
-      content:
-        outcome.status === "executed"
-          ? toolResult(outcome.output, outcome.suspect)
-          : `The action did not run: ${escape(detail)}`,
-      tool_call_id: call.id,
-    })
+
+    for (const call of completion.toolCalls) {
+      const action = actionById(call.name)
+      if (!action) {
+        conversation.push({
+          role: "tool",
+          content: `The action ${call.name} is not in the registry.`,
+          tool_call_id: call.id,
+        })
+        continue
+      }
+
+      // Jev picks the action of the registry: when it chooses another one,
+      // the model tries again with it.
+      const choice = await selectAction(input.question, action)
+      if (choice && choice.choice !== action.id) {
+        conversation.push({
+          role: "tool",
+          content: `Jev chose another action of the registry: ${choice.choice}. Use it instead of ${action.id}.`,
+          tool_call_id: call.id,
+        })
+        continue
+      }
+
+      const outcome = await executeAction({
+        userId: input.userId,
+        conversationId: input.conversationId,
+        actionId: call.name,
+        input: parseArguments(call.arguments),
+      })
+
+      if (outcome.status === "pending") {
+        steps.push({
+          action: call.name,
+          connector: action.connector,
+          status: "pending",
+          detail: "Waiting for the confirmation of the user",
+        })
+        return {
+          content: completion.content || pendingText,
+          reasoning: completion.reasoning,
+          steps,
+          pending: {
+            tool: call.name,
+            summary: outcome.summary,
+            arguments: outcome.input,
+          },
+        }
+      }
+
+      steps.push({
+        action: call.name,
+        connector: action.connector,
+        status: outcome.status === "executed" ? "done" : outcome.status,
+        detail: outcome.status === "executed" ? "Done" : outcome.reason,
+      })
+
+      conversation.push({
+        role: "tool",
+        content:
+          outcome.status === "executed"
+            ? toolResult(outcome.output, outcome.suspect)
+            : `The action did not run: ${escape(outcome.reason)}`,
+        tool_call_id: call.id,
+      })
+    }
   }
 
   return {

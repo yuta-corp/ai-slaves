@@ -1,12 +1,18 @@
 import type { Prisma } from "@/lib/generated/prisma/client"
 
 import { agentSystemPrompt, toolResult } from "@/lib/agent"
+import { logAudit } from "@/lib/audit"
 import { auth } from "@/lib/auth"
 import { actionById } from "@/lib/connectors/registry"
 import { executeAction } from "@/lib/executor"
 import { chatCompletion, type NimMessage } from "@/lib/nim"
 import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
 import { prisma } from "@/lib/prisma"
+import { canChat } from "@/lib/roles"
+
+// The context sent to the model for the summary stays bounded, like the one
+// of the chat.
+const MAX_CONTEXT_MESSAGES = 40
 
 type ActionBody = {
   actionId?: string
@@ -31,6 +37,10 @@ export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers })
   if (!session) {
     return Response.json({ error: "not signed in" }, { status: 401 })
+  }
+  // A member whose access was revoked does not reach the actions either.
+  if (!canChat(session.user.role)) {
+    return Response.json({ error: "forbidden" }, { status: 403 })
   }
   const userId = session.user.id
 
@@ -79,6 +89,14 @@ export async function POST(request: Request) {
       )
     }
     const reply = "Action cancelled. Nothing was sent."
+    await logAudit({
+      userId,
+      connector: action.connector,
+      action: pending.tool,
+      arguments: pending.arguments,
+      status: "cancelled",
+      result: { reason: "The member cancelled the action." },
+    })
     const message = await prisma.message.create({
       data: {
         conversationId: pending.conversationId,
@@ -152,7 +170,7 @@ export async function POST(request: Request) {
   })
   const callId = `call_${pending.id}`
   const messages: NimMessage[] = [
-    ...history.map(toNimMessage),
+    ...history.slice(-MAX_CONTEXT_MESSAGES).map(toNimMessage),
     {
       role: "assistant",
       content: null,

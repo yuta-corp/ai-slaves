@@ -321,9 +321,12 @@ export async function labelEmails(
 }
 
 function rawMessage(args: { to: string[]; subject: string; body: string }) {
+  // The headers never carry a newline: it would close the block and add a
+  // recipient the user never confirmed.
+  const header = (value: string) => value.replace(/[\r\n]+/g, " ").trim()
   return [
-    `To: ${args.to.join(", ")}`,
-    `Subject: ${args.subject}`,
+    `To: ${args.to.map(header).join(", ")}`,
+    `Subject: ${header(args.subject)}`,
     'Content-Type: text/plain; charset="UTF-8"',
     "",
     args.body,
@@ -412,12 +415,11 @@ export async function listFiles(
 
 export async function readDoc(userId: string, args: { fileId: string }) {
   const { drive } = await googleClients(userId)
-  const file = await drive.files.export({
-    fileId: args.fileId,
-    mimeType: "text/plain",
-  })
+  const file = await call(() =>
+    drive.files.export({ fileId: args.fileId, mimeType: "text/plain" })
+  )
   return {
     id: args.fileId,
-    content: String(file.data ?? "").slice(0, MAX_EMAIL_BODY),
+    content: String(file ?? "").slice(0, MAX_EMAIL_BODY),
   }
 }

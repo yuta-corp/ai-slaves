@@ -50,9 +50,12 @@ export function toTool(action: ActionDefinition): NimTool {
   }
 }
 
-// The tools of the connectors the member can use right now.
+// The tools of the connectors the member can use right now. A planned
+// connector never reaches the model.
 export function toolsFor(connectors: ConnectorId[]): NimTool[] {
-  return ACTIONS.filter((action) => connectors.includes(action.connector)).map(
-    toTool
-  )
+  return ACTIONS.filter(
+    (action) =>
+      connectors.includes(action.connector) &&
+      connectorById(action.connector)?.status === "available"
+  ).map(toTool)
 }

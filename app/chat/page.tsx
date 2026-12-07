@@ -329,18 +329,20 @@ export default function Chat03() {
   }
 
   // The user confirmed, modified or cancelled an action: the card leaves and
-  // the answer of the agent comes in.
+  // the answer of the agent comes in, in the thread that owned the card.
   const onActionResolved = (result: ActionResolution) => {
     setThreads((prev) =>
       prev.map((t) =>
-        t.turns.some((turn) => turn.pending)
+        t.turns.some((turn) => turn.pending?.id === result.actionId)
           ? {
               ...t,
               updated: "now",
               group: "today",
               turns: [
                 ...t.turns.map((turn) =>
-                  turn.pending ? { ...turn, pending: undefined } : turn
+                  turn.pending?.id === result.actionId
+                    ? { ...turn, pending: undefined }
+                    : turn
                 ),
                 {
                   id: crypto.randomUUID(),

@@ -1,6 +1,11 @@
 import { logAudit } from "@/lib/audit"
 import { actionById } from "@/lib/connectors/registry"
-import { escalate, type ActionSummary, type Risk } from "@/lib/connectors/types"
+import {
+  atLeast,
+  escalate,
+  type ActionSummary,
+  type Risk,
+} from "@/lib/connectors/types"
 import { GoogleError } from "@/lib/google"
 import { CONFIDENCE_THRESHOLD, isInjectionSuspect, riskCheck } from "@/lib/jev"
 import { prisma } from "@/lib/prisma"
@@ -20,10 +25,9 @@ function destructiveAllowed() {
 // The platform never sends a wave of emails: the member has a budget of
 // sends per day, and the counter lives in the journal.
 async function dailySendLimitReached(userId: string) {
-  const limit = Number(process.env.EMAIL_DAILY_LIMIT ?? 20)
-  if (!Number.isFinite(limit) || limit <= 0) {
-    return false
-  }
+  const raw = process.env.EMAIL_DAILY_LIMIT
+  const parsed = Number(raw)
+  const limit = raw && Number.isFinite(parsed) && parsed > 0 ? parsed : 20
   const start = new Date()
   start.setHours(0, 0, 0, 0)
   const sent = await prisma.auditLog.count({
@@ -173,11 +177,14 @@ export async function executeAction(params: {
     return { status: "blocked", reason: policy.blocked, risk: action.risk }
   }
 
-  if (policy.risk === "write_sensitive" && !params.confirmed) {
+  // Every sensitive write and every destructive action waits for the user.
+  if (atLeast(policy.risk, "write_sensitive") && !params.confirmed) {
     // The action waits for the user: the card shows the detail of the action.
     if (!action.summary) {
       const reason =
-        "Cette action demande une confirmation du modèle, mais elle n'a pas de détail à afficher. Précisez votre demande."
+        action.risk === "destructive"
+          ? "This action is destructive and has no confirmation card: it stays closed."
+          : "This action asks for a confirmation but it has no detail to show. Please be more precise."
       await logAudit({
         userId: params.userId,
         connector: action.connector,

@@ -3,8 +3,15 @@ import type { Prisma } from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
 
 // The audit trail: what the agent did, with which arguments and with which
-// decision. It never carries a token and never the full content of an email.
-const SECRET_KEYS = new Set(["body", "content", "text", "message", "snippet"])
+// decision. It never carries a token and never the content of an email.
+const SECRET_KEYS = new Set([
+  "body",
+  "content",
+  "text",
+  "message",
+  "snippet",
+  "subject",
+])
 
 function maskValue(key: string, value: unknown): unknown {
   if (SECRET_KEYS.has(key)) {
@@ -13,11 +20,14 @@ function maskValue(key: string, value: unknown): unknown {
       length: typeof value === "string" ? value.length : 0,
     }
   }
-  if (key === "subject") {
-    return typeof value === "string" ? value.slice(0, 120) : value
+  if (key === "to" || key === "cc" || key === "bcc") {
+    return { redacted: true, count: Array.isArray(value) ? value.length : 0 }
   }
   if (key === "messageIds" && Array.isArray(value)) {
     return { count: value.length, ids: value.slice(0, 10) }
+  }
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return maskArguments(value)
   }
   return value
 }

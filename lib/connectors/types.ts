@@ -69,3 +69,9 @@ const ORDER: Record<Risk, number> = {
 export function escalate(risk: Risk, minimum: Risk): Risk {
   return ORDER[risk] >= ORDER[minimum] ? risk : minimum
 }
+
+// True when the risk is at least the given level: the gate of the
+// confirmation catches the sensitive writes and the destructive actions.
+export function atLeast(risk: Risk, minimum: Risk) {
+  return ORDER[risk] >= ORDER[minimum]
+}

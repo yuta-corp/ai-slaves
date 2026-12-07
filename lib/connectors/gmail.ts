@@ -67,7 +67,17 @@ const labelSchema = z.object({
 
 const messageSchema = z.object({
   to: z.array(email).min(1).max(10).describe("Les destinataires du mail."),
-  subject: z.string().min(1).max(200).describe("L'objet du mail."),
+  subject: z
+    .string()
+    .min(1)
+    .max(200)
+    // A newline in the subject would close the header block of the message
+    // and add a recipient the user never confirmed.
+    .refine(
+      (value) => !/[\r\n]/.test(value),
+      "L'objet ne peut pas contenir de retour à la ligne."
+    )
+    .describe("L'objet du mail."),
   body: z
     .string()
     .min(1)

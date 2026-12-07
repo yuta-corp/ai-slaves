@@ -395,11 +395,14 @@ export async function POST(request: Request) {
         : []),
     ]
     // The connectors the member connected: the agent only knows their tools.
+    // A shared conversation grants reading and chatting, never acting: the
+    // agent of a shared thread has no tool and no action waits there.
     const google = await prisma.googleConnection.findUnique({
       where: { userId },
     })
+    const owned = !conversation || conversation.userId === userId
     const connectors: ConnectorId[] =
-      google && !google.revokedAt ? ["gmail", "drive"] : []
+      owned && google && !google.revokedAt ? ["gmail", "drive"] : []
     const result = await runAgent({
       model: { id: model.id, maxTokens: model.maxTokens },
       question,
@@ -469,9 +472,10 @@ export async function POST(request: Request) {
       })
 
       // The action that waits for the confirmation of the user: the card
-      // hangs on the answer that asked for it.
+      // hangs on the answer that asked for it. Only the owner of the
+      // conversation holds such a card.
       let pendingActionId: string | null = null
-      if (pending) {
+      if (pending && target.userId === userId) {
         const row = await tx.pendingAction.create({
           data: {
             userId,

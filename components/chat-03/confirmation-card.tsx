@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ActionSummary } from "@/lib/connectors/types"
 
 export type ActionResolution = {
+  actionId: string
   status: "executed" | "failed" | "cancelled"
   reply: string
   messageId: string
@@ -115,6 +116,7 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
         return
       }
       onResolved({
+        actionId,
         status:
           payload.status === "executed"
             ? "executed"
@@ -316,24 +318,47 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
         {error && <p className="text-destructive">{error}</p>}
       </CardContent>
       <CardFooter className="gap-2">
-        <Button disabled={busy} onClick={() => void call("confirm")} size="sm">
-          <IconCheck className="size-3.5" stroke={2.2} />
-          Confirm
-        </Button>
+        {/* The confirmation never runs the stored arguments while the user
+            is editing: the edits are saved first, then the user confirms
+            what he reads. */}
         {editing ? (
-          <Button disabled={busy} onClick={save} size="sm" variant="outline">
-            Save
-          </Button>
+          <>
+            <Button disabled={busy} onClick={save} size="sm">
+              <IconCheck className="size-3.5" stroke={2.2} />
+              Save
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setDraft(draftOf(current))
+                setEditing(false)
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Discard the changes
+            </Button>
+          </>
         ) : (
-          <Button
-            disabled={busy}
-            onClick={() => setEditing(true)}
-            size="sm"
-            variant="outline"
-          >
-            <IconPencil className="size-3.5" stroke={1.8} />
-            Edit
-          </Button>
+          <>
+            <Button
+              disabled={busy}
+              onClick={() => void call("confirm")}
+              size="sm"
+            >
+              <IconCheck className="size-3.5" stroke={2.2} />
+              Confirm
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => setEditing(true)}
+              size="sm"
+              variant="outline"
+            >
+              <IconPencil className="size-3.5" stroke={1.8} />
+              Edit
+            </Button>
+          </>
         )}
         <Button
           disabled={busy}
