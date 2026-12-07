@@ -60,6 +60,63 @@ function mockNimReply(content: string, reasoning: string | null = null) {
   return fetchMock
 }
 
+function mockNimStream(parts: string[]) {
+  const body = parts
+    .map(
+      (part) =>
+        `data: ${JSON.stringify({
+          model: "nvidia/nemotron-3.5-bolt-e4b",
+          choices: [{ delta: { content: part } }],
+        })}\n\n`
+    )
+    .concat("data: [DONE]\n\n")
+    .join("")
+  const fetchMock = vi.fn<
+    (url: string, init: RequestInit) => Promise<Response>
+  >(
+    async () =>
+      new Response(body, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      })
+  )
+  vi.stubGlobal("fetch", fetchMock)
+  return fetchMock
+}
+
+type ChatStreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "reset" }
+  | {
+      type: "done"
+      payload: { conversationId: string; reply: string }
+    }
+  | { type: "error"; message: string }
+
+async function readChatStream(response: Response) {
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  const events: ChatStreamEvent[] = []
+  let buffer = ""
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) {
+      break
+    }
+    buffer += decoder.decode(value, { stream: true })
+    let newline = buffer.indexOf("\n")
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline)
+      buffer = buffer.slice(newline + 1)
+      if (line.trim()) {
+        events.push(JSON.parse(line) as ChatStreamEvent)
+      }
+      newline = buffer.indexOf("\n")
+    }
+  }
+  return events
+}
+
 function sentMessages(fetchMock: FetchMock, call = 0) {
   const request = fetchMock.mock.calls[call]
   return JSON.parse(request[1].body as string) as {
@@ -162,6 +219,45 @@ describe.skipIf(!hasDb)("chat api", () => {
     ])
 
     await prisma.conversation.delete({ where: { id: payload.conversationId } })
+  })
+
+  it("streams the answer and persists it", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockNimStream(["Bon", "jour"])
+
+    const { POST } = await import("@/app/api/chat/route")
+    const { prisma } = await import("@/lib/prisma")
+
+    const conversationId = crypto.randomUUID()
+    const response = await POST(
+      chatRequest({ conversationId, content: "Hello", stream: true })
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toContain(
+      "application/x-ndjson"
+    )
+
+    const events = await readChatStream(response)
+    const deltas = events
+      .filter((event) => event.type === "delta")
+      .map((event) => event.text)
+    expect(deltas).toEqual(["Bon", "jour"])
+
+    const done = events.find((event) => event.type === "done")
+    expect(done?.type === "done" ? done.payload.reply : null).toBe("Bonjour")
+
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    })
+    expect(
+      conversation?.messages.map((message) => [message.role, message.content])
+    ).toEqual([
+      ["USER", "Hello"],
+      ["ASSISTANT", "Bonjour"],
+    ])
+
+    await prisma.conversation.delete({ where: { id: conversationId } })
   })
 
   it("keeps the conversation history for the next question", async () => {

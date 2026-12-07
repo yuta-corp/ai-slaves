@@ -1,6 +1,6 @@
 import type { Prisma } from "@/lib/generated/prisma/client"
 
-import { runAgent, type AgentPending, type AgentStep } from "@/lib/agent"
+import { runAgent, type AgentResult, type AgentStreamEvent } from "@/lib/agent"
 import { auth } from "@/lib/auth"
 import { canChat } from "@/lib/roles"
 import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
@@ -26,6 +26,8 @@ type ChatRequestBody = {
   userMessageId?: string
   /** The user asks for the web: the answer is enriched with fresh sources. */
   search?: boolean
+  /** The client reads the answer as it is written (newline-delimited JSON). */
+  stream?: boolean
 }
 
 type UpdateBody = {
@@ -382,50 +384,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "content is required" }, { status: 400 })
   }
 
-  let reply: string
-  let reasoning: string | null
-  let steps: AgentStep[] = []
-  let pending: AgentPending | null = null
-  try {
-    const sources = body.search === true ? await webSources(question) : ""
-    const context = [
-      ...history.map(toNimMessage),
-      ...(createUserMessage
-        ? [{ role: "user" as const, content: question }]
-        : []),
-    ]
-    // The connectors the member connected: the agent only knows their tools.
-    // A shared conversation grants reading and chatting, never acting: the
-    // agent of a shared thread has no tool and no action waits there.
-    const google = await prisma.googleConnection.findUnique({
-      where: { userId },
-    })
-    const owned = !conversation || conversation.userId === userId
-    const connectors: ConnectorId[] =
-      owned && google && !google.revokedAt ? ["gmail", "drive"] : []
-    const result = await runAgent({
-      model: { id: model.id, maxTokens: model.maxTokens },
-      question,
-      messages: context.slice(-MAX_CONTEXT_MESSAGES),
-      userId,
-      conversationId: conversation?.id ?? conversationId ?? "",
-      connectors,
-      webSources: sources || undefined,
-    })
-    reply = result.content
-    reasoning = result.reasoning
-    steps = result.steps
-    pending = result.pending
-  } catch (error) {
-    // The upstream detail can contain account information: keep it server side.
-    console.error("chat: NVIDIA NIM request failed", error)
-    return Response.json(
-      { error: "the model request failed, try again" },
-      { status: 502 }
-    )
-  }
-
-  try {
+  // The exchange lands in the database in one transaction: a failed call
+  // leaves no orphan row.
+  const persist = async (result: AgentResult) => {
+    const { content: reply, reasoning, steps, pending } = result
     const persisted = await prisma.$transaction(async (tx) => {
       const target =
         conversation ??
@@ -497,7 +459,7 @@ export async function POST(request: Request) {
       }
     })
 
-    return Response.json({
+    return {
       ...persisted,
       reply,
       reasoning,
@@ -509,12 +471,125 @@ export async function POST(request: Request) {
             summary: pending.summary,
           }
         : null,
-    })
-  } catch (error) {
-    console.error("chat: failed to persist the exchange", error)
-    return Response.json(
-      { error: "the exchange could not be saved" },
-      { status: 500 }
-    )
+    }
   }
+
+  const plan = async (onEvent?: (event: AgentStreamEvent) => void) => {
+    const sources = body.search === true ? await webSources(question) : ""
+    const context = [
+      ...history.map(toNimMessage),
+      ...(createUserMessage
+        ? [{ role: "user" as const, content: question }]
+        : []),
+    ]
+    // The connectors the member connected: the agent only knows their tools.
+    // A shared conversation grants reading and chatting, never acting: the
+    // agent of a shared thread has no tool and no action waits there.
+    const google = await prisma.googleConnection.findUnique({
+      where: { userId },
+    })
+    const owned = !conversation || conversation.userId === userId
+    const connectors: ConnectorId[] =
+      owned && google && !google.revokedAt ? ["gmail", "drive"] : []
+    return runAgent({
+      model: { id: model.id, maxTokens: model.maxTokens },
+      question,
+      messages: context.slice(-MAX_CONTEXT_MESSAGES),
+      userId,
+      conversationId: conversation?.id ?? conversationId ?? "",
+      connectors,
+      webSources: sources || undefined,
+      onEvent,
+      signal: request.signal,
+    })
+  }
+
+  // Without the stream the route answers the whole exchange at once: a
+  // script or a test reads it like before.
+  if (body.stream !== true) {
+    let result: AgentResult
+    try {
+      result = await plan()
+    } catch (error) {
+      // The upstream detail can contain account information: keep it server
+      // side.
+      console.error("chat: the request failed", error)
+      return Response.json(
+        { error: "the model request failed, try again" },
+        { status: 502 }
+      )
+    }
+    try {
+      return Response.json(await persist(result))
+    } catch (error) {
+      console.error("chat: failed to persist the exchange", error)
+      return Response.json(
+        { error: "the exchange could not be saved" },
+        { status: 500 }
+      )
+    }
+  }
+
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let open = true
+      const send = (event: unknown) => {
+        if (!open) {
+          return
+        }
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+        } catch {
+          open = false
+        }
+      }
+      const close = () => {
+        if (!open) {
+          return
+        }
+        open = false
+        try {
+          controller.close()
+        } catch {
+          // The client closed the stream first.
+        }
+      }
+      request.signal.addEventListener("abort", close, { once: true })
+      try {
+        const result = await plan((event) => send(event))
+        let payload
+        try {
+          payload = await persist(result)
+        } catch (error) {
+          console.error("chat: failed to persist the exchange", error)
+          send({
+            type: "error",
+            message: "the exchange could not be saved",
+          })
+          return
+        }
+        send({ type: "done", payload })
+      } catch (error) {
+        if (!request.signal.aborted) {
+          console.error("chat: the stream failed", error)
+          send({
+            type: "error",
+            message: "the model request failed, try again",
+          })
+        }
+      } finally {
+        request.signal.removeEventListener("abort", close)
+        close()
+      }
+    },
+  })
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  })
 }

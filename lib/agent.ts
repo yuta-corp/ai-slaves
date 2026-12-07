@@ -10,12 +10,21 @@ import {
   routeIntent,
   selectAction as selectActionFromJev,
 } from "@/lib/jev"
-import { chatCompletion, type NimMessage } from "@/lib/nim"
+import {
+  chatCompletion,
+  chatCompletionStream,
+  type NimMessage,
+} from "@/lib/nim"
 import { OPENUI_SYSTEM_PROMPT } from "@/lib/openui-prompt"
 
 // The agent stops after ten steps: a task that needs more is split by the
 // user.
 const MAX_STEPS = 10
+
+// The answer streams to the browser: a delta of text, or a reset when the
+// round turned out to be a tool call (the text was not the answer).
+export type AgentStreamEvent =
+  { type: "delta"; text: string } | { type: "reset" }
 
 // The families of requests Jev routes. They point to a connector of the
 // registry.
@@ -101,6 +110,10 @@ export type AgentInput = {
   /** The connectors the member can use right now. */
   connectors: ConnectorId[]
   webSources?: string
+  /** The streamed answer: every delta of the final text. */
+  onEvent?: (event: AgentStreamEvent) => void
+  /** The client went away: the model calls stop. */
+  signal?: AbortSignal
 }
 
 // The loop: the model plans, calls an action, reads the result and plans
@@ -149,7 +162,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   ]
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    const completion = await chatCompletion({
+    const request = {
       model: input.model.id,
       maxTokens: input.model.maxTokens,
       messages: conversation,
@@ -157,9 +170,23 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
       toolChoice: needsPrecision
         ? undefined
         : tools.length
-          ? "auto"
+          ? ("auto" as const)
           : undefined,
-    })
+      signal: input.signal,
+    }
+    // The text of the round streams as it comes. A round that ends on a tool
+    // call was not the answer: the reset takes the partial text back.
+    let streamed = false
+    const completion = input.onEvent
+      ? await chatCompletionStream(request, (text) => {
+          streamed = true
+          input.onEvent?.({ type: "delta", text })
+        })
+      : await chatCompletion(request)
+
+    if (completion.toolCalls.length > 0 && streamed) {
+      input.onEvent?.({ type: "reset" })
+    }
 
     if (completion.toolCalls.length === 0) {
       return {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { chatCompletion } from "@/lib/nim"
+import { chatCompletion, chatCompletionStream } from "@/lib/nim"
 
 function mockFetch(response: Response) {
   const fetchMock = vi.fn<
@@ -141,6 +141,119 @@ describe("chatCompletion", () => {
         model: "meta/llama-3.3-70b-instruct",
         messages: [{ role: "user", content: "hi" }],
       })
+    ).rejects.toThrow("NVIDIA NIM response contained no message content")
+  })
+})
+
+function sseResponse(chunks: unknown[]) {
+  const body = chunks
+    .map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`)
+    .concat("data: [DONE]\n\n")
+    .join("")
+  return new Response(body, {
+    status: 200,
+    headers: { "Content-Type": "text/event-stream" },
+  })
+}
+
+describe("chatCompletionStream", () => {
+  it("forwards every delta and returns the whole answer", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockFetch(
+      sseResponse([
+        {
+          model: "nvidia/nemotron-3.5-bolt-e4b",
+          choices: [{ delta: { content: "Bon" } }],
+        },
+        {
+          model: "nvidia/nemotron-3.5-bolt-e4b",
+          choices: [{ delta: { content: "jour" } }],
+        },
+      ])
+    )
+
+    const deltas: string[] = []
+    const result = await chatCompletionStream(
+      {
+        model: "nvidia/nemotron-3.5-bolt-e4b",
+        messages: [{ role: "user", content: "Dis bonjour" }],
+      },
+      (text) => deltas.push(text)
+    )
+
+    expect(deltas).toEqual(["Bon", "jour"])
+    expect(result).toEqual({
+      content: "Bonjour",
+      reasoning: null,
+      model: "nvidia/nemotron-3.5-bolt-e4b",
+      toolCalls: [],
+    })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(JSON.parse(init.body as string)).toMatchObject({ stream: true })
+  })
+
+  it("assembles the tool calls the stream splits into fragments", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockFetch(
+      sseResponse([
+        {
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "call_1",
+                    function: {
+                      name: "gmail_",
+                      arguments: '{"q":',
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  { index: 0, function: { name: "search", arguments: '"x"}' } },
+                ],
+              },
+            },
+          ],
+        },
+      ])
+    )
+
+    const result = await chatCompletionStream(
+      {
+        model: "nvidia/nemotron-3.5-bolt-e4b",
+        messages: [{ role: "user", content: "Cherche" }],
+      },
+      () => {}
+    )
+
+    expect(result.toolCalls).toEqual([
+      { id: "call_1", name: "gmail_search", arguments: '{"q":"x"}' },
+    ])
+  })
+
+  it("throws when the stream carries neither text nor a call", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockFetch(sseResponse([{ choices: [{ delta: {} }] }]))
+
+    await expect(
+      chatCompletionStream(
+        {
+          model: "meta/llama-3.3-70b-instruct",
+          messages: [{ role: "user", content: "hi" }],
+        },
+        () => {}
+      )
     ).rejects.toThrow("NVIDIA NIM response contained no message content")
   })
 })
