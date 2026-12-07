@@ -150,9 +150,13 @@
 /*  theme: the platform overrides it with the monochrome surface of a chat    */
 /*  assistant — white cards, a hairline border, black actions, one blue for   */
 /*  the links. The chrome of the application keeps its palette.               */
+/*                                                                            */
+/*  The selector matches the one of the landing palette on purpose: this      */
+/*  block comes last, so the answers stay neutral whichever branch lands      */
+/*  first.                                                                    */
 /* -------------------------------------------------------------------------- */
 
-:root {
+:root:not([data-openui-theme="dark"]) {
     --openui-background: #ffffff;
     --openui-foreground: #ffffff;
     --openui-popover-background: #ffffff;

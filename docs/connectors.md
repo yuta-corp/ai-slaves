@@ -1,4 +1,4 @@
-# The connectors of AI Slave
+# The connectors of AI Slaves
 
 The agent of the platform acts through the connectors of the registry
 (`lib/connectors/registry.ts`). The registry is the only source of truth: the
