@@ -1,4 +1,5 @@
 import type { Thread, Turn } from "@/components/chat-03/conversation"
+import type { ActionSummary } from "@/lib/connectors/types"
 import { isProgram } from "@/lib/openui-program"
 
 export type StoredConversation = {
@@ -14,6 +15,13 @@ export type StoredConversation = {
     role: "USER" | "ASSISTANT"
     content: string
     createdAt: string
+  }[]
+  /** The actions that wait for the confirmation of the user. */
+  pendingActions?: {
+    id: string
+    messageId: string
+    tool: string
+    summary: ActionSummary
   }[]
 }
 
@@ -71,6 +79,17 @@ export function previewOf(text: string) {
 
 export function toThread(conversation: StoredConversation): Thread {
   const turns = conversation.messages.map(toTurn)
+  // The card of confirmation hangs on the answer that asked for the action.
+  for (const action of conversation.pendingActions ?? []) {
+    const turn = turns.find((item) => item.messageId === action.messageId)
+    if (turn) {
+      turn.pending = {
+        id: action.id,
+        tool: action.tool,
+        summary: action.summary,
+      }
+    }
+  }
   const last = turns[turns.length - 1]
   return {
     id: conversation.id,

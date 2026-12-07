@@ -58,7 +58,7 @@ export function Composer({
 
   return (
     <form
-      className="mx-auto flex w-full max-w-160 flex-col px-4 pt-3 pb-5"
+      className="mx-auto flex w-full max-w-192 flex-col px-4 pt-3 pb-5"
       onSubmit={(e) => {
         e.preventDefault()
         if (canSend) {

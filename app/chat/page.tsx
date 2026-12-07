@@ -42,6 +42,9 @@ import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { questionFromAction } from "@/lib/openui-action"
 import { NIM_MODELS } from "@/lib/nim-models"
+import type { AgentStep } from "@/lib/agent-types"
+import type { ActionSummary } from "@/lib/connectors/types"
+import type { ActionResolution } from "@/components/chat-03/confirmation-card"
 
 type ChatResponse = {
   conversationId: string
@@ -49,7 +52,21 @@ type ChatResponse = {
   userMessageId: string
   reply: string
   reasoning: string | null
+  steps: AgentStep[]
+  pending: {
+    id: string | null
+    tool: string
+    summary: ActionSummary
+  } | null
 }
+
+// The answer streams as newline-delimited JSON: the text arrives as the
+// model writes it, then the payload closes the stream.
+type ChatStreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "reset" }
+  | { type: "done"; payload: ChatResponse }
+  | { type: "error"; message: string }
 
 type AskOptions = {
   action?: "send" | "regenerate" | "replace"
@@ -176,6 +193,7 @@ export default function Chat03() {
           targetMessageId: options.targetMessageId,
           userMessageId: options.userMessageId,
           search: webSearch,
+          stream: true,
         }),
       })
       if (!response.ok) {
@@ -184,7 +202,83 @@ export default function Chat03() {
         }
         throw new Error(`chat request failed (${response.status})`)
       }
-      const payload = (await response.json()) as ChatResponse
+      const reader = response.body?.getReader()
+      if (!reader) {
+        throw new Error("the response has no body")
+      }
+      const decoder = new TextDecoder()
+      const result: { payload: ChatResponse | null } = { payload: null }
+      let buffer = ""
+      let arriving = ""
+      let failure: string | null = null
+      let frame = 0
+
+      // The tokens arrive faster than React can render them: the deltas wait
+      // for the next frame and land in one patch.
+      const flush = () => {
+        frame = 0
+        if (!arriving) {
+          return
+        }
+        const chunk = arriving
+        arriving = ""
+        patch(threadId, turnId, (turn) => ({
+          ...turn,
+          text: turn.text + chunk,
+        }))
+      }
+      const schedule = () => {
+        if (frame === 0) {
+          frame = requestAnimationFrame(flush)
+        }
+      }
+      const handle = (line: string) => {
+        if (!line.trim()) {
+          return
+        }
+        const event = JSON.parse(line) as ChatStreamEvent
+        if (event.type === "delta") {
+          arriving += event.text
+          schedule()
+        } else if (event.type === "reset") {
+          arriving = ""
+          patch(threadId, turnId, (turn) => ({ ...turn, text: "" }))
+        } else if (event.type === "done") {
+          result.payload = event.payload
+        } else if (event.type === "error") {
+          failure = event.message
+        }
+      }
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) {
+          break
+        }
+        buffer += decoder.decode(value, { stream: true })
+        let newline = buffer.indexOf("\n")
+        while (newline >= 0) {
+          handle(buffer.slice(0, newline))
+          buffer = buffer.slice(newline + 1)
+          newline = buffer.indexOf("\n")
+        }
+      }
+      buffer += decoder.decode()
+      if (buffer.trim()) {
+        handle(buffer)
+      }
+      if (frame !== 0) {
+        cancelAnimationFrame(frame)
+      }
+      flush()
+
+      if (failure) {
+        throw new Error(failure)
+      }
+      if (!result.payload) {
+        throw new Error("the stream ended without an answer")
+      }
+      const payload = result.payload
       patch(threadId, turnId, (turn) => ({
         ...turn,
         text: payload.reply,
@@ -193,6 +287,15 @@ export default function Chat03() {
         thought: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
         streaming: false,
         error: undefined,
+        steps: payload.steps,
+        pending:
+          payload.pending && payload.pending.id
+            ? {
+                id: payload.pending.id,
+                tool: payload.pending.tool,
+                summary: payload.pending.summary,
+              }
+            : undefined,
       }))
       setThreads((prev) =>
         prev.map((t) =>
@@ -308,6 +411,36 @@ export default function Chat03() {
     if (event.type === "continue_conversation") {
       send(questionFromAction(event), "send")
     }
+  }
+
+  // The user confirmed, modified or cancelled an action: the card leaves and
+  // the answer of the agent comes in, in the thread that owned the card.
+  const onActionResolved = (result: ActionResolution) => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.turns.some((turn) => turn.pending?.id === result.actionId)
+          ? {
+              ...t,
+              updated: "now",
+              group: "today",
+              turns: [
+                ...t.turns.map((turn) =>
+                  turn.pending?.id === result.actionId
+                    ? { ...turn, pending: undefined }
+                    : turn
+                ),
+                {
+                  id: crypto.randomUUID(),
+                  role: "assistant" as const,
+                  text: result.reply,
+                  messageId: result.messageId,
+                  day: "today" as const,
+                },
+              ],
+            }
+          : t
+      )
+    )
   }
 
   const retry = (turnId: string, next?: string) => {
@@ -562,6 +695,7 @@ export default function Chat03() {
         <Conversation
           altModel={modelLabel(altModel)}
           onAction={onAction}
+          onActionResolved={onActionResolved}
           onEdit={edit}
           onOpen={setActiveId}
           onRetry={retry}

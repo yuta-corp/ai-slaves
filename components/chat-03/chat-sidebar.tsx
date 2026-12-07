@@ -6,6 +6,7 @@ import {
   IconLayoutDashboard,
   IconPencil,
   IconPin,
+  IconPlug,
   IconPlus,
   IconSearch,
   IconShare,
@@ -93,6 +94,13 @@ export function ChatSidebar({
         >
           <IconLayoutDashboard className="size-3.5" stroke={1.8} />
           Dashboard
+        </Link>
+        <Link
+          className="flex h-8 items-center gap-1.75 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          href="/connectors"
+        >
+          <IconPlug className="size-3.5" stroke={1.8} />
+          Connectors
         </Link>
         <Button className="h-8.5 rounded-lg text-[13px]" onClick={onNew}>
           <IconPlus className="size-3.5" stroke={2.2} />
