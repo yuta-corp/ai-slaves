@@ -1,39 +1,30 @@
 "use client"
 
 import {
+  IconAlertCircle,
   IconArrowUp,
+  IconLoader,
   IconMicrophone,
-  IconPaperclip,
-  IconPhoto,
   IconPlayerStopFilled,
-  IconPlus,
   IconWorld,
-  IconX,
 } from "@tabler/icons-react"
-import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Textarea } from "@/components/ui/textarea"
+  InputGroup,
+  InputGroupAddon,
+  InputGroupTextarea,
+} from "@/components/ui/input-group"
+import { useDictation } from "@/hooks/use-dictation"
 import { cn } from "@/lib/utils"
 
-export type Attachment = { name: string; meta: string; kind: string }
-
 const easeOut = "ease-[cubic-bezier(0.23,1,0.32,1)]"
-const press = `${easeOut} transition-[scale,background-color] duration-150 active:scale-[0.96] motion-reduce:active:scale-100`
+const press = `${easeOut} transition-[scale,background-color,color] duration-150 active:scale-[0.96] motion-reduce:active:scale-100`
 const swap = `${easeOut} fade-in zoom-in-95 motion-reduce:zoom-in-100 animate-in duration-150`
-const round = "size-7.5 rounded-full"
+const round = "size-8 rounded-full"
 
 type Props = {
   draft: string
   onDraft: (v: string) => void
-  attachment: Attachment | null
-  onAttachment: (a: Attachment | null) => void
   streaming: boolean
   onSend: () => void
   onStop: () => void
@@ -45,20 +36,35 @@ type Props = {
 export function Composer({
   draft,
   onDraft,
-  attachment,
-  onAttachment,
   streaming,
   onSend,
   onStop,
   search,
   onSearch,
 }: Props) {
-  const [listening, setListening] = useState(false)
-  const canSend = draft.trim().length > 0 && !streaming
+  const { error, interim, start, status, stop, supported } = useDictation(
+    (text) => {
+      const current = draft.trim()
+      onDraft(current ? `${current} ${text}` : text)
+    }
+  )
+  const recording = status === "recording"
+  const busy = status === "transcribing"
+  const canSend = draft.trim().length > 0 && !streaming && !recording && !busy
+
+  const hint = recording
+    ? "Listening — speak naturally, then stop."
+    : busy
+      ? "Transcribing your voice…"
+      : streaming
+        ? "Writing the answer — stop at any time."
+        : search
+          ? "Web search is on for the next answer."
+          : "Enter to send · Shift + Enter for a new line"
 
   return (
     <form
-      className="mx-auto flex w-full max-w-192 flex-col px-4 pt-3 pb-5"
+      className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pt-2 pb-5 sm:px-6"
       onSubmit={(e) => {
         e.preventDefault()
         if (canSend) {
@@ -66,40 +72,27 @@ export function Composer({
         }
       }}
     >
-      <div
+      {error && (
+        <p
+          className="flex items-center gap-1.5 px-1 text-[12.5px]/4.5 text-chat-danger"
+          role="alert"
+        >
+          <IconAlertCircle className="size-3.5 shrink-0" stroke={2} />
+          {error}
+        </p>
+      )}
+      <InputGroup
         className={cn(
           easeOut,
-          "flex flex-col gap-2.5 rounded-3xl border border-border bg-background p-3 shadow-[0_1px_2px_oklch(0_0_0/0.04),0_8px_24px_oklch(0_0_0/0.05)] transition-[box-shadow,border-color] duration-150 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/12"
+          "rounded-[24px] border border-chat-line bg-chat-paper p-2 shadow-[var(--chat-shadow)] transition-[border-color,box-shadow] duration-200 has-[[data-slot=input-group-control]:focus-visible]:border-chat-edge has-[[data-slot=input-group-control]:focus-visible]:ring-4 has-[[data-slot=input-group-control]:focus-visible]:ring-chat-brand/10 dark:bg-chat-paper",
+          recording &&
+            "border-chat-danger/45 ring-4 ring-chat-danger/10 has-[[data-slot=input-group-control]:focus-visible]:border-chat-danger/45 has-[[data-slot=input-group-control]:focus-visible]:ring-chat-danger/10"
         )}
       >
-        {attachment && (
-          <div className={cn(swap, "flex")}>
-            <div className="flex h-12 items-center gap-2.5 rounded-xl border border-border bg-muted/50 pr-3 pl-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive/10 font-mono text-[9px] font-semibold tracking-[0.04em] text-destructive">
-                {attachment.kind}
-              </span>
-              <span className="flex flex-col gap-1">
-                <span className="text-[13px]/4 font-medium">
-                  {attachment.name}
-                </span>
-                <span className="text-[11px]/3.5 text-muted-foreground">
-                  {attachment.meta}
-                </span>
-              </span>
-              <button
-                aria-label="Remove attachment"
-                className="rounded-md p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => onAttachment(null)}
-                type="button"
-              >
-                <IconX className="size-3.5" stroke={2} />
-              </button>
-            </div>
-          </div>
-        )}
-        <Textarea
+        <InputGroupTextarea
           aria-label="Message"
-          className="field-sizing-content max-h-48 min-h-0 resize-none rounded-none border-0 bg-transparent px-1.5 py-0.5 text-sm/5 shadow-none focus-visible:ring-0 md:text-sm/5 dark:bg-transparent"
+          className="field-sizing-content max-h-48 min-h-11 resize-none px-2.5 py-2.5 text-[15px]/6.5 text-chat-ink placeholder:text-chat-soft-ink/60"
+          disabled={busy}
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -107,101 +100,74 @@ export function Composer({
               e.currentTarget.form?.requestSubmit()
             }
           }}
-          placeholder={listening ? "Listening…" : "Ask anything"}
+          placeholder={
+            recording ? "Listening…" : busy ? "Transcribing…" : "Ask anything"
+          }
           rows={1}
           value={draft}
         />
-        <div className="flex items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  aria-label="Add attachment"
-                  className={cn(press, round)}
-                  size="icon-sm"
-                  variant="outline"
-                />
+        <InputGroupAddon align="block-end" className="gap-1.5 px-1 pt-1 pb-0.5">
+          {supported && (
+            <Button
+              aria-pressed={recording}
+              aria-label={
+                busy
+                  ? "Transcribing your voice"
+                  : recording
+                    ? "Stop listening"
+                    : "Voice input"
               }
+              className={cn(
+                press,
+                round,
+                "text-chat-soft-ink hover:bg-chat-beige hover:text-chat-ink",
+                recording &&
+                  "bg-chat-danger/12 text-chat-danger hover:bg-chat-danger/18 hover:text-chat-danger"
+              )}
+              disabled={busy}
+              onClick={() => (recording ? stop() : void start())}
+              size="icon-sm"
+              type="button"
+              variant="ghost"
             >
-              <IconPlus stroke={2} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-52 rounded-xl p-1.5"
-              side="top"
-              sideOffset={10}
-            >
-              <DropdownMenuGroup className="flex flex-col gap-0.5">
-                <DropdownMenuItem
-                  className="h-8 gap-2.5 rounded-md px-2.5 text-[13px]"
-                  onClick={() =>
-                    onAttachment({
-                      name: "installer-quote.pdf",
-                      meta: "2 pages · 412 KB",
-                      kind: "PDF",
-                    })
-                  }
-                >
-                  <IconPaperclip stroke={1.8} />
-                  Add files
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="h-8 gap-2.5 rounded-md px-2.5 text-[13px]"
-                  onClick={() =>
-                    onAttachment({
-                      name: "boiler-room.jpg",
-                      meta: "3024 × 4032 · 2.1 MB",
-                      kind: "JPG",
-                    })
-                  }
-                >
-                  <IconPhoto stroke={1.8} />
-                  Add photos
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              {busy ? (
+                <IconLoader className="animate-spin" stroke={2} />
+              ) : recording ? (
+                <IconPlayerStopFilled className="animate-pulse motion-reduce:animate-none" />
+              ) : (
+                <IconMicrophone stroke={2} />
+              )}
+            </Button>
+          )}
           <Button
             aria-pressed={search}
             className={cn(
               press,
-              "h-7.5 rounded-full px-2.75 text-xs",
+              "h-8 rounded-full border-chat-line bg-transparent px-3 text-[12px] font-medium text-chat-soft-ink hover:bg-chat-beige hover:text-chat-ink dark:bg-transparent",
               search &&
-                "border-primary/30 bg-primary/8 text-primary hover:bg-primary/12"
+                "border-chat-strong bg-chat-strong text-chat-strong-ink hover:bg-chat-strong/90 hover:text-chat-strong-ink dark:bg-chat-strong"
             )}
             onClick={() => onSearch(!search)}
             size="sm"
+            type="button"
             variant="outline"
           >
             <IconWorld stroke={2} />
             Search
           </Button>
           <div className="grow" />
-          <Button
-            aria-label={listening ? "Stop listening" : "Voice input"}
-            aria-pressed={listening}
-            className={cn(
-              press,
-              round,
-              listening &&
-                "bg-destructive/15 text-destructive hover:bg-destructive/25"
-            )}
-            onClick={() => setListening(!listening)}
-            size="icon-sm"
-            variant="ghost"
-          >
-            {listening ? (
-              <IconPlayerStopFilled className="animate-pulse motion-reduce:animate-none" />
-            ) : (
-              <IconMicrophone stroke={2} />
-            )}
-          </Button>
           {streaming ? (
             <Button
               aria-label="Stop generating"
-              className={cn(swap, press, round)}
+              className={cn(
+                swap,
+                press,
+                round,
+                "bg-chat-strong text-chat-strong-ink hover:bg-chat-strong/90"
+              )}
               onClick={onStop}
               size="icon-sm"
+              type="button"
             >
               <IconPlayerStopFilled className="size-3" />
             </Button>
@@ -212,8 +178,9 @@ export function Composer({
                 swap,
                 press,
                 round,
+                "bg-chat-strong text-chat-strong-ink hover:bg-chat-strong/90",
                 !canSend &&
-                  "bg-muted text-muted-foreground/70 hover:bg-muted disabled:opacity-100"
+                  "bg-chat-beige text-chat-soft-ink/45 hover:bg-chat-beige disabled:opacity-100"
               )}
               disabled={!canSend}
               size="icon-sm"
@@ -222,7 +189,19 @@ export function Composer({
               <IconArrowUp stroke={2.2} />
             </Button>
           )}
-        </div>
+        </InputGroupAddon>
+      </InputGroup>
+      <div className="flex items-center justify-between gap-4 px-1.5 text-[11.5px]/4 text-chat-soft-ink/80">
+        <span aria-live="polite" className="truncate">
+          {hint}
+        </span>
+        {recording && interim ? (
+          <span aria-hidden="true" className="truncate italic">
+            {interim}
+          </span>
+        ) : (
+          <span className="hidden shrink-0 sm:inline">Check what matters.</span>
+        )}
       </div>
     </form>
   )

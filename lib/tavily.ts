@@ -1,3 +1,7 @@
+import { isHttpUrl } from "@/lib/web-sources"
+
+export type { WebSource } from "@/lib/web-sources"
+
 export type TavilyResult = {
   title: string
   url: string
@@ -48,7 +52,7 @@ export async function searchWeb(
   }
 
   return (payload.results ?? [])
-    .filter((result) => result.url)
+    .filter((result) => result.url && isHttpUrl(result.url))
     .slice(0, MAX_RESULTS)
     .map((result) => ({
       title: result.title ?? result.url!,

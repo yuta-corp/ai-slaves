@@ -39,6 +39,23 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --font-display: var(--font-title);
+    --color-chat-canvas: var(--chat-canvas);
+    --color-chat-paper: var(--chat-paper);
+    --color-chat-beige: var(--chat-beige);
+    --color-chat-soft: var(--chat-soft);
+    --color-chat-ink: var(--chat-ink);
+    --color-chat-soft-ink: var(--chat-soft-ink);
+    --color-chat-line: var(--chat-line);
+    --color-chat-edge: var(--chat-edge);
+    --color-chat-strong: var(--chat-strong);
+    --color-chat-strong-ink: var(--chat-strong-ink);
+    --color-chat-pink: var(--chat-pink);
+    --color-chat-olive: var(--chat-olive);
+    --color-chat-blue: var(--chat-blue);
+    --color-chat-yellow: var(--chat-yellow);
+    --color-chat-danger: var(--chat-danger);
+    --color-chat-brand: var(--chat-brand);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -129,6 +146,104 @@
     --sidebar-accent-foreground: oklch(0.994 0 89.9);
     --sidebar-border: oklch(0.994 0 89.9 / 12%);
     --sidebar-ring: oklch(0.686 0.053 130.4);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  The agent chat — a warm paper surface                                      */
+/*                                                                            */
+/*  The conversation takes its own palette, drawn from the Cojeev token set:   */
+/*  a warm paper canvas, cream cards, soft beige bubbles and ink actions,      */
+/*  with the status hues (pink, blue, yellow, olive) reserved for signals.     */
+/*  It is scoped under .agent-chat so the rest of the platform keeps its      */
+/*  own canvas / sky / olive theme.                                           */
+/* -------------------------------------------------------------------------- */
+
+:root {
+    --chat-canvas: #f8f6f1;
+    --chat-paper: #ffffff;
+    --chat-beige: #eee9e1;
+    --chat-soft: #f3efe8;
+    --chat-ink: #26282d;
+    --chat-soft-ink: #52565e;
+    --chat-line: #e4dfd6;
+    --chat-edge: #b4b0ab;
+    --chat-strong: #14171b;
+    --chat-strong-ink: #f9fafc;
+    --chat-pink: #f0a4cc;
+    --chat-olive: #a8bc75;
+    --chat-blue: #95bae8;
+    --chat-yellow: #f1d369;
+    --chat-danger: #b2433b;
+    --chat-brand: #845c73;
+    --chat-shadow: 0 18px 40px -24px rgb(17 17 17 / 0.28);
+}
+
+.dark {
+    --chat-canvas: #15171a;
+    --chat-paper: #20242a;
+    --chat-beige: #292f37;
+    --chat-soft: #1b1f24;
+    --chat-ink: #f3f4f4;
+    --chat-soft-ink: #bdc1c5;
+    --chat-line: #2e353d;
+    --chat-edge: #596069;
+    --chat-strong: #f3f4f4;
+    --chat-strong-ink: #15171a;
+    --chat-pink: #f0a4cc;
+    --chat-olive: #a8bc75;
+    --chat-blue: #95bae8;
+    --chat-yellow: #f1d369;
+    --chat-danger: #e3786f;
+    --chat-brand: #f0a4cc;
+    --chat-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.6);
+}
+
+.agent-chat {
+    --font-title: var(--font-bricolage), "Bricolage Grotesque", ui-sans-serif,
+        system-ui, sans-serif;
+    --font-body: var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui,
+        -apple-system, "Segoe UI", sans-serif;
+    --font-display: var(--font-title);
+    --font-text: var(--font-body);
+    --font-sans: var(--font-body);
+    --background: var(--chat-canvas);
+    --foreground: var(--chat-ink);
+    --card: var(--chat-paper);
+    --card-foreground: var(--chat-ink);
+    --popover: var(--chat-paper);
+    --popover-foreground: var(--chat-ink);
+    --primary: var(--chat-strong);
+    --primary-foreground: var(--chat-strong-ink);
+    --secondary: var(--chat-beige);
+    --secondary-foreground: var(--chat-ink);
+    --muted: var(--chat-soft);
+    --muted-foreground: var(--chat-soft-ink);
+    --accent: var(--chat-beige);
+    --accent-foreground: var(--chat-ink);
+    --destructive: var(--chat-danger);
+    --border: var(--chat-line);
+    --input: var(--chat-edge);
+    --ring: var(--chat-brand);
+    --sidebar: #f3efe8;
+    --sidebar-foreground: var(--chat-ink);
+    --sidebar-border: var(--chat-line);
+    --sidebar-accent: var(--chat-beige);
+    --sidebar-accent-foreground: var(--chat-ink);
+    --sidebar-primary: var(--chat-strong);
+    --sidebar-primary-foreground: var(--chat-strong-ink);
+    --sidebar-ring: var(--chat-brand);
+    --radius: 0.75rem;
+    font-family: var(--font-body);
+    letter-spacing: -0.006em;
+}
+
+.dark .agent-chat {
+    --sidebar: #1b1f24;
+}
+
+.agent-chat ::selection {
+    background: var(--chat-yellow);
+    color: #14171b;
 }
 
 @layer base {
@@ -244,7 +359,7 @@
     --openui-chat-user-response-text: #0d0d0d;
 
     /* The body of an answer reads like a conversation, not a dashboard. */
-    --openui-text-body-default: 400 16px/1.6 var(--font-sans), sans-serif;
+    --openui-text-body-default: 400 15px/1.6 var(--font-sans), sans-serif;
     --openui-text-body-default-letter-spacing: -0.011em;
 }
 
@@ -328,7 +443,14 @@
 }
 
 /* The root card of an answer lines up with the text of the conversation:
-   no extra side padding, like a paragraph of ChatGPT. */
+   no extra side padding, no width of its own, like a paragraph of ChatGPT. */
+.openui-answer .openui-card {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+}
+
 .openui-answer .openui-card-clear {
     padding-left: 0;
     padding-right: 0;

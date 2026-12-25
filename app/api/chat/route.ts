@@ -6,7 +6,8 @@ import { canChat } from "@/lib/roles"
 import { DEFAULT_NIM_MODEL_ID, findNimModel } from "@/lib/nim-models"
 import type { ConnectorId } from "@/lib/connectors/types"
 import { prisma } from "@/lib/prisma"
-import { formatResults, searchWeb } from "@/lib/tavily"
+import { formatResults, searchWeb, type WebSource } from "@/lib/tavily"
+import { isHttpUrl } from "@/lib/web-sources"
 
 // The signed-in user scopes every read and write. The share header carries
 // the tokens of the conversations shared with the user, it grants access to
@@ -113,15 +114,27 @@ function canAccess(conversation: ConversationRow, access: Access) {
   )
 }
 
-// The sources of the web search, ready for the model. The search runs only
-// when the user asks for it, and a failure must not break the answer.
-async function webSources(question: string, signal?: AbortSignal) {
+// The pages of the web search, ready for the model and for the screen. The
+// search runs only when the user asks for it, and a failure must not break
+// the answer.
+async function webSearch(
+  question: string,
+  signal?: AbortSignal
+): Promise<{ text: string; sources: WebSource[] }> {
   try {
     const results = await searchWeb(question, signal)
-    return results.length > 0 ? formatResults(results) : ""
+    if (results.length === 0) {
+      return { text: "", sources: [] }
+    }
+    return {
+      text: formatResults(results),
+      sources: results
+        .filter(({ url }) => isHttpUrl(url))
+        .map(({ title, url }) => ({ title, url })),
+    }
   } catch (error) {
     console.error("chat: Tavily search failed", error)
-    return ""
+    return { text: "", sources: [] }
   }
 }
 
@@ -386,7 +399,7 @@ export async function POST(request: Request) {
 
   // The exchange lands in the database in one transaction: a failed call
   // leaves no orphan row.
-  const persist = async (result: AgentResult) => {
+  const persist = async (result: AgentResult, sources: WebSource[]) => {
     const { content: reply, reasoning, steps, pending } = result
     const persisted = await prisma.$transaction(async (tx) => {
       const target =
@@ -425,6 +438,8 @@ export async function POST(request: Request) {
           conversationId: target.id,
           role: "ASSISTANT",
           content: reply,
+          sources:
+            sources.length > 0 ? (sources as Prisma.InputJsonValue) : undefined,
         },
       })
 
@@ -464,6 +479,7 @@ export async function POST(request: Request) {
       reply,
       reasoning,
       steps,
+      sources,
       pending: pending
         ? {
             id: persisted.pendingActionId,
@@ -475,8 +491,10 @@ export async function POST(request: Request) {
   }
 
   const plan = async (onEvent?: (event: AgentStreamEvent) => void) => {
-    const sources =
-      body.search === true ? await webSources(question, request.signal) : ""
+    const search =
+      body.search === true
+        ? await webSearch(question, request.signal)
+        : { text: "", sources: [] as WebSource[] }
     const context = [
       ...history.map(toNimMessage),
       ...(createUserMessage
@@ -492,25 +510,26 @@ export async function POST(request: Request) {
     const owned = !conversation || conversation.userId === userId
     const connectors: ConnectorId[] =
       owned && google && !google.revokedAt ? ["gmail", "drive"] : []
-    return runAgent({
+    const result = await runAgent({
       model: { id: model.id, maxTokens: model.maxTokens },
       question,
       messages: context.slice(-MAX_CONTEXT_MESSAGES),
       userId,
       conversationId: conversation?.id ?? conversationId ?? "",
       connectors,
-      webSources: sources || undefined,
+      webSources: search.text || undefined,
       onEvent,
       signal: request.signal,
     })
+    return { result, sources: search.sources }
   }
 
   // Without the stream the route answers the whole exchange at once: a
   // script or a test reads it like before.
   if (body.stream !== true) {
-    let result: AgentResult
+    let outcome: Awaited<ReturnType<typeof plan>>
     try {
-      result = await plan()
+      outcome = await plan()
     } catch (error) {
       // The upstream detail can contain account information: keep it server
       // side.
@@ -521,7 +540,7 @@ export async function POST(request: Request) {
       )
     }
     try {
-      return Response.json(await persist(result))
+      return Response.json(await persist(outcome.result, outcome.sources))
     } catch (error) {
       console.error("chat: failed to persist the exchange", error)
       return Response.json(
@@ -558,10 +577,10 @@ export async function POST(request: Request) {
       }
       request.signal.addEventListener("abort", close, { once: true })
       try {
-        const result = await plan((event) => send(event))
+        const outcome = await plan((event) => send(event))
         let payload
         try {
-          payload = await persist(result)
+          payload = await persist(outcome.result, outcome.sources)
         } catch (error) {
           console.error("chat: failed to persist the exchange", error)
           send({

@@ -214,6 +214,9 @@ model Message {
   createdAt      DateTime     @default(now())
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // The pages the web search gave the model for this answer, null when the
+  // answer did not come from the web.
+  sources        Json?
 
   @@index([conversationId])
 }

@@ -163,13 +163,19 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
           : "Create this document"
 
   return (
-    <Card className="w-full max-w-lg" size="sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <IconCheck className="size-4 text-primary" stroke={2} />
+    <Card
+      className="w-full max-w-lg gap-3 rounded-[20px] border border-chat-line bg-chat-paper py-4 shadow-[var(--chat-shadow)] ring-0 has-data-[slot=card-footer]:pb-0"
+      size="sm"
+    >
+      <CardHeader className="gap-1.5">
+        <span className="text-[10.5px] font-semibold tracking-[0.09em] text-chat-soft-ink/75 uppercase">
+          Your decision
+        </span>
+        <CardTitle className="flex items-center gap-2 font-display text-[16px]/5.5 font-semibold tracking-[-0.015em] text-chat-ink">
+          <IconCheck className="size-4 text-chat-brand" stroke={2} />
           {title}
         </CardTitle>
-        <CardDescription className="text-[13px]/5">
+        <CardDescription className="text-[13px]/5 text-chat-soft-ink">
           The agent waits for your confirmation before it runs this action.
         </CardDescription>
       </CardHeader>
@@ -317,17 +323,23 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
 
         {error && <p className="text-destructive">{error}</p>}
       </CardContent>
-      <CardFooter className="gap-2">
+      <CardFooter className="flex-wrap gap-2 border-t border-chat-line/70 bg-chat-soft/40 px-4 py-3">
         {/* The confirmation never runs the stored arguments while the user
             is editing: the edits are saved first, then the user confirms
             what he reads. */}
         {editing ? (
           <>
-            <Button disabled={busy} onClick={save} size="sm">
+            <Button
+              className="h-8 rounded-full bg-chat-strong px-3.5 text-[12.5px] text-chat-strong-ink hover:bg-chat-strong/90"
+              disabled={busy}
+              onClick={save}
+              size="sm"
+            >
               <IconCheck className="size-3.5" stroke={2.2} />
               Save
             </Button>
             <Button
+              className="h-8 rounded-full border-chat-edge/60 bg-transparent px-3.5 text-[12.5px] text-chat-ink hover:bg-chat-beige dark:bg-transparent"
               disabled={busy}
               onClick={() => {
                 setDraft(draftOf(current))
@@ -342,6 +354,7 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
         ) : (
           <>
             <Button
+              className="h-8 rounded-full bg-chat-strong px-3.5 text-[12.5px] text-chat-strong-ink hover:bg-chat-strong/90"
               disabled={busy}
               onClick={() => void call("confirm")}
               size="sm"
@@ -350,6 +363,7 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
               Confirm
             </Button>
             <Button
+              className="h-8 rounded-full border-chat-edge/60 bg-transparent px-3.5 text-[12.5px] text-chat-ink hover:bg-chat-beige dark:bg-transparent"
               disabled={busy}
               onClick={() => setEditing(true)}
               size="sm"
@@ -361,6 +375,7 @@ export function ConfirmationCard({ actionId, summary, onResolved }: Props) {
           </>
         )}
         <Button
+          className="h-8 rounded-full px-3.5 text-[12.5px] text-chat-soft-ink hover:bg-chat-beige hover:text-chat-ink"
           disabled={busy}
           onClick={() => void call("cancel")}
           size="sm"

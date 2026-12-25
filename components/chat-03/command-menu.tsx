@@ -79,7 +79,7 @@ export function CommandMenu({
 
   return (
     <CommandDialog
-      className="max-w-140 rounded-[14px]!"
+      className="agent-chat max-w-140 rounded-[20px]!"
       description="Search chats and messages"
       onOpenChange={(v) => {
         onOpenChange(v)
