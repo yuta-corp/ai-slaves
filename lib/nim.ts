@@ -70,6 +70,10 @@ function client() {
       /\/+$/,
       ""
     ),
+    // The SDK default is ten minutes: a stuck model would hang the chat route
+    // until the platform kills it.
+    timeout: 60_000,
+    maxRetries: 1,
   })
 }
 
@@ -131,6 +135,33 @@ function emptyAnswer(reasoning: string | null): never {
       ? "NVIDIA NIM model returned reasoning only, no answer (raise maxTokens or use a non-reasoning model)"
       : "NVIDIA NIM response contained no message content"
   )
+}
+
+// A model can stay listed in the catalogue after it stops answering: a tiny
+// completion tells whether it is usable before the picker offers it.
+export async function probeNimModel(model: string): Promise<boolean> {
+  try {
+    await client().chat.completions.create(
+      {
+        model,
+        messages: [{ role: "user", content: "ping" }],
+        max_tokens: 1,
+      },
+      { timeout: 20_000, maxRetries: 0 }
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function listNimModels(): Promise<string[]> {
+  try {
+    const list = await client().models.list()
+    return list.data.map((model) => model.id)
+  } catch (error) {
+    fail(error)
+  }
 }
 
 export async function chatCompletion(
