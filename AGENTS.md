@@ -50,6 +50,7 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 ## Chat API
 
 - `POST /api/chat` stores the exchange in Postgres and calls NVIDIA NIM with the conversation history.
+- `stream: true` makes the route answer as newline-delimited JSON (`delta`, `reset` when a round turns into a tool call, `done` with the persisted payload, `error`): the browser draws the answer while the model writes it. Without the flag the route answers the whole exchange at once.
 - The signed-in user scopes every read and write (`Conversation.userId`): a user only sees their own conversations.
 - `X-Chat-Share` carries the share tokens of the conversations shared with the browser: it grants access to those conversations only. A share link is `/chat?share=<token>`. The token stays with the owner: the API never hands it to a recipient, and the owner revokes it with `PATCH {share: false}`.
 - `action`: `send` (new question), `regenerate` (replace the answer that follows `targetMessageId`, the question is not duplicated), `replace` (drop `targetMessageId` and everything after it, then append the new question).
@@ -64,12 +65,12 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 
 ## Generative UI (OpenUI)
 
-- The answers are OpenUI programs: the model writes a program, the browser draws it with the same component library (`@openuidev/react-ui`).
-- `lib/openui-prompt.ts` builds the system prompt from `lib/openui.spec.json` (the description of the library given to the model). The spec is committed: the server must not import the React components. Regenerate it with `pnpm dlx @openuidev/cli@0.6.3 generate lib/openui.tsx --spec --out lib/openui.spec.json` (the version is pinned: the spec must stay reproducible).
-- `components/chat-03/openui-message.tsx` renders the answer with `Renderer`; an answer that is not a program stays plain text, and a program the library cannot draw falls back to the text.
+- The answers are OpenUI programs: the model writes a program, the browser draws it with the chat component library (`openuiChatLibrary` in `lib/openui.tsx`: one `Card` per answer, with the follow-ups, the sections and the lists of a conversation).
+- `lib/openui-prompt.ts` builds the system prompt from `lib/openui.spec.json` (the description of the library given to the model) and `openuiChatPromptOptions`; a preamble carries the identity of the platform and the honesty rule. The spec is committed: the server must not import the React components. Regenerate it with `pnpm dlx @openuidev/cli@0.6.3 generate lib/openui.tsx --spec --out lib/openui.spec.json` (the version is pinned: the spec must stay reproducible).
+- `components/chat-03/openui-message.tsx` renders the answer with `Renderer` and `isStreaming`; an answer that is not a program stays plain text, a program the library cannot draw falls back to the readable strings it carries (never its code).
 - `lib/openui-action.ts` turns a click in a generated answer into a question (the values of a filled form travel with it); the links it opens go through `safeOpenUrl` of the library.
 - The OpenUI Gateway is not used: NVIDIA NIM stays the only model provider.
-- The OpenUI styles are imported in `app/globals.css` and follow the theme of the application (`data-openui-theme`).
+- The OpenUI styles are imported in `app/globals.css` and follow the theme of the application (`data-openui-theme`). The answers use their own monochrome `--openui-*` palette (white cards, black actions, one blue for the links), independent of the olive/sky chrome of the application.
 - `@openuidev/lang-core` sends pseudonymous installation telemetry: `OPENUI_TELEMETRY_DISABLED=1` (or `DO_NOT_TRACK=1`) turns it off.
 
 ## Web search (Tavily)
@@ -89,7 +90,7 @@ Run before every commit/PR: `pnpm format && pnpm lint && pnpm typecheck && pnpm 
 - Vercel project `ai-slaves` (scope `tiavina-andriamamivonys-projects`). The GitHub connection is not set up: deployments are triggered from the CLI.
 - Branch mapping: `prod` → Production (`ai-slaves.vercel.app`), `preprod` → Preview (beta), `dev` → Preview (dev).
 - `vercel deploy --prod` deploys the current branch as production, `vercel deploy` as preview. Environment variables: `vercel env add <NAME> production|preview`.
-- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET`, `TAVILY_API_KEY` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
+- The environment holds `DATABASE_URL`, `NVIDIA_NIM_API_KEY`, `NVIDIA_NIM_BASE_URL`, `BETTER_AUTH_SECRET`, `TAVILY_API_KEY`, `FISH_AUDIO_API_KEY`, `FISH_AUDIO_VOICE_ID` and, when the first administrator is not the first account, `ADMIN_EMAILS`.
 - The build applies the pending migrations first (`vercel-build`), so a schema change only needs its migration file to reach the database.
 
 ## UI components
