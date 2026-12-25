@@ -1,3 +1,7 @@
+import { isHttpUrl } from "@/lib/web-sources"
+
+export type { WebSource } from "@/lib/web-sources"
+
 export type TavilyResult = {
   title: string
   url: string
@@ -11,8 +15,12 @@ const MAX_RESULTS = 5
 const MAX_CONTENT_LENGTH = 600
 
 // The web search of the chat: the key lives in the environment of the
-// server, the browser never sees it.
-export async function searchWeb(query: string): Promise<TavilyResult[]> {
+// server, the browser never sees it. The signal of the request stops it
+// when the user presses stop.
+export async function searchWeb(
+  query: string,
+  signal?: AbortSignal
+): Promise<TavilyResult[]> {
   const apiKey = process.env.TAVILY_API_KEY
   if (!apiKey) {
     throw new Error("TAVILY_API_KEY is not set")
@@ -28,6 +36,7 @@ export async function searchWeb(query: string): Promise<TavilyResult[]> {
       search_depth: "basic",
       include_answer: false,
     }),
+    signal,
   })
 
   if (!response.ok) {
@@ -43,7 +52,7 @@ export async function searchWeb(query: string): Promise<TavilyResult[]> {
   }
 
   return (payload.results ?? [])
-    .filter((result) => result.url)
+    .filter((result) => result.url && isHttpUrl(result.url))
     .slice(0, MAX_RESULTS)
     .map((result) => ({
       title: result.title ?? result.url!,

@@ -5,9 +5,11 @@ import {
   IconChevronDown,
   IconLayoutSidebar,
   IconShare,
+  IconSparkles,
 } from "@tabler/icons-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { ActionEvent } from "@openuidev/react-lang"
 import { safeOpenUrl } from "@openuidev/react-ui"
 import { Button } from "@/components/ui/button"
@@ -30,18 +32,34 @@ import {
   type ThreadUpdate,
 } from "@/components/chat-03/chat-sidebar"
 import { CommandMenu } from "@/components/chat-03/command-menu"
-import { type Attachment, Composer } from "@/components/chat-03/composer"
+import { Composer } from "@/components/chat-03/composer"
 import {
   Conversation,
+  chatStatus,
   type Thread,
   type Turn,
 } from "@/components/chat-03/conversation"
+import { AgentChatHeader } from "@/components/ui/agent-chat"
+import { chatFonts } from "@/app/chat/fonts"
 import { NvidiaLogo } from "@/components/brand/nvidia-logo"
 import { UserMenu } from "@/components/auth/user-menu"
 import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { questionFromAction } from "@/lib/openui-action"
 import { NIM_MODELS } from "@/lib/nim-models"
+import type { AgentStep } from "@/lib/agent-types"
+import type { ActionSummary } from "@/lib/connectors/types"
+import type { WebSource } from "@/lib/tavily"
+import type { ActionResolution } from "@/components/chat-03/confirmation-card"
+
+// The particle figure is WebGL and large: it only loads when the panel opens.
+const AgentPanel = dynamic(
+  () =>
+    import("@/components/chat-03/agent-panel").then(
+      (module) => module.AgentPanel
+    ),
+  { ssr: false }
+)
 
 type ChatResponse = {
   conversationId: string
@@ -49,7 +67,22 @@ type ChatResponse = {
   userMessageId: string
   reply: string
   reasoning: string | null
+  steps: AgentStep[]
+  sources: WebSource[]
+  pending: {
+    id: string | null
+    tool: string
+    summary: ActionSummary
+  } | null
 }
+
+// The answer streams as newline-delimited JSON: the text arrives as the
+// model writes it, then the payload closes the stream.
+type ChatStreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "reset" }
+  | { type: "done"; payload: ChatResponse }
+  | { type: "error"; message: string }
 
 type AskOptions = {
   action?: "send" | "regenerate" | "replace"
@@ -66,7 +99,6 @@ export default function Chat03() {
   const [threads, setThreads] = useState<Thread[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
-  const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [model, setModel] = useState(NIM_MODELS[0].id)
   const [webSearch, setWebSearch] = useState(false)
   const [search, setSearch] = useState(false)
@@ -75,11 +107,13 @@ export default function Chat03() {
     messageId: string
   } | null>(null)
   const [denied, setDenied] = useState(false)
+  const [agentOpen, setAgentOpen] = useState(false)
   const abort = useRef<AbortController | null>(null)
 
   const thread = threads.find((t) => t.id === activeId) ?? null
   const streaming = thread?.turns.some((t) => t.streaming) ?? false
   const altModel = NIM_MODELS.find((m) => m.id !== model)?.id ?? model
+  const status = chatStatus(thread)
 
   // The session can expire and the role can be revoked while the chat is
   // open: the API answers 401 or 403 and the page follows.
@@ -176,6 +210,7 @@ export default function Chat03() {
           targetMessageId: options.targetMessageId,
           userMessageId: options.userMessageId,
           search: webSearch,
+          stream: true,
         }),
       })
       if (!response.ok) {
@@ -184,7 +219,83 @@ export default function Chat03() {
         }
         throw new Error(`chat request failed (${response.status})`)
       }
-      const payload = (await response.json()) as ChatResponse
+      const reader = response.body?.getReader()
+      if (!reader) {
+        throw new Error("the response has no body")
+      }
+      const decoder = new TextDecoder()
+      const result: { payload: ChatResponse | null } = { payload: null }
+      let buffer = ""
+      let arriving = ""
+      let failure: string | null = null
+      let frame = 0
+
+      // The tokens arrive faster than React can render them: the deltas wait
+      // for the next frame and land in one patch.
+      const flush = () => {
+        frame = 0
+        if (!arriving) {
+          return
+        }
+        const chunk = arriving
+        arriving = ""
+        patch(threadId, turnId, (turn) => ({
+          ...turn,
+          text: turn.text + chunk,
+        }))
+      }
+      const schedule = () => {
+        if (frame === 0) {
+          frame = requestAnimationFrame(flush)
+        }
+      }
+      const handle = (line: string) => {
+        if (!line.trim()) {
+          return
+        }
+        const event = JSON.parse(line) as ChatStreamEvent
+        if (event.type === "delta") {
+          arriving += event.text
+          schedule()
+        } else if (event.type === "reset") {
+          arriving = ""
+          patch(threadId, turnId, (turn) => ({ ...turn, text: "" }))
+        } else if (event.type === "done") {
+          result.payload = event.payload
+        } else if (event.type === "error") {
+          failure = event.message
+        }
+      }
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) {
+          break
+        }
+        buffer += decoder.decode(value, { stream: true })
+        let newline = buffer.indexOf("\n")
+        while (newline >= 0) {
+          handle(buffer.slice(0, newline))
+          buffer = buffer.slice(newline + 1)
+          newline = buffer.indexOf("\n")
+        }
+      }
+      buffer += decoder.decode()
+      if (buffer.trim()) {
+        handle(buffer)
+      }
+      if (frame !== 0) {
+        cancelAnimationFrame(frame)
+      }
+      flush()
+
+      if (failure) {
+        throw new Error(failure)
+      }
+      if (!result.payload) {
+        throw new Error("the stream ended without an answer")
+      }
+      const payload = result.payload
       patch(threadId, turnId, (turn) => ({
         ...turn,
         text: payload.reply,
@@ -193,6 +304,16 @@ export default function Chat03() {
         thought: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
         streaming: false,
         error: undefined,
+        steps: payload.steps,
+        sources: payload.sources,
+        pending:
+          payload.pending && payload.pending.id
+            ? {
+                id: payload.pending.id,
+                tool: payload.pending.tool,
+                summary: payload.pending.summary,
+              }
+            : undefined,
       }))
       setThreads((prev) =>
         prev.map((t) =>
@@ -290,7 +411,6 @@ export default function Chat03() {
       setDraft("")
       setPendingReplace(null)
     }
-    setAttachment(null)
     void ask(text, id, replyId, {
       action: replacement ? "replace" : "send",
       targetMessageId: replacement,
@@ -308,6 +428,36 @@ export default function Chat03() {
     if (event.type === "continue_conversation") {
       send(questionFromAction(event), "send")
     }
+  }
+
+  // The user confirmed, modified or cancelled an action: the card leaves and
+  // the answer of the agent comes in, in the thread that owned the card.
+  const onActionResolved = (result: ActionResolution) => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.turns.some((turn) => turn.pending?.id === result.actionId)
+          ? {
+              ...t,
+              updated: "now",
+              group: "today",
+              turns: [
+                ...t.turns.map((turn) =>
+                  turn.pending?.id === result.actionId
+                    ? { ...turn, pending: undefined }
+                    : turn
+                ),
+                {
+                  id: crypto.randomUUID(),
+                  role: "assistant" as const,
+                  text: result.reply,
+                  messageId: result.messageId,
+                  day: "today" as const,
+                },
+              ],
+            }
+          : t
+      )
+    )
   }
 
   const retry = (turnId: string, next?: string) => {
@@ -472,7 +622,7 @@ export default function Chat03() {
 
   return (
     <SidebarProvider
-      className="h-dvh min-h-0"
+      className={cn("agent-chat h-dvh min-h-0", chatFonts)}
       style={{ "--sidebar-width": "260px" } as React.CSSProperties}
     >
       <ChatSidebar
@@ -489,90 +639,114 @@ export default function Chat03() {
         threads={threads}
       />
       <SidebarInset className="min-h-0 bg-background">
-        <header className="flex h-13 shrink-0 items-center gap-2.5 border-b px-4">
-          <SidebarTrigger className="size-7.5 rounded-lg text-muted-foreground">
-            <IconLayoutSidebar className="size-4" stroke={1.8} />
-          </SidebarTrigger>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
+        <AgentChatHeader
+          actions={
+            <>
+              <Button
+                aria-label="Open the agent panel"
+                className="size-8 rounded-full text-chat-soft-ink hover:bg-chat-beige hover:text-chat-ink lg:hidden"
+                onClick={() => setAgentOpen(true)}
+                size="icon-sm"
+                variant="ghost"
+              >
+                <IconSparkles className="size-4" stroke={1.8} />
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      className="h-8 gap-1.5 rounded-full border border-chat-line bg-chat-paper px-3 text-[12.5px] font-medium text-chat-ink hover:bg-chat-beige dark:bg-chat-paper"
+                      variant="outline"
+                    />
+                  }
+                >
+                  <NvidiaLogo className="size-3.5" />
+                  <span className="hidden sm:inline">{modelLabel(model)}</span>
+                  <IconChevronDown
+                    className="size-3 text-chat-soft-ink"
+                    stroke={2}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="agent-chat w-75 rounded-2xl border-chat-line bg-chat-paper p-1.5 text-chat-ink shadow-[var(--chat-shadow)]"
+                  sideOffset={6}
+                >
+                  <DropdownMenuGroup className="flex flex-col gap-0.5">
+                    {NIM_MODELS.map((m) => (
+                      <DropdownMenuItem
+                        className={cn(
+                          "gap-2.5 rounded-xl px-2.5 py-2 focus:bg-chat-beige",
+                          m.id === model && "bg-chat-beige/70"
+                        )}
+                        key={m.id}
+                        onClick={() => setModel(m.id)}
+                      >
+                        <span className="flex grow flex-col gap-0.5">
+                          <span className="flex items-center gap-1.5 text-[13px]/4 font-medium">
+                            <NvidiaLogo className="size-3 shrink-0" />
+                            {m.label}
+                          </span>
+                          <span className="text-[11px]/3.5 text-chat-soft-ink">
+                            {m.description}
+                          </span>
+                        </span>
+                        {m.id === model && (
+                          <IconCheck className="size-3.5" stroke={2.2} />
+                        )}
+                        <Kbd className="h-4.5 border border-chat-line bg-chat-canvas px-1.5 font-mono text-[10px]">
+                          {m.reasoning ? "think" : "fast"}
+                        </Kbd>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {thread && thread.owned !== false && (
                 <Button
-                  className="h-8 gap-1.5 rounded-lg px-2.5 text-[13px]"
-                  variant="secondary"
-                />
-              }
-            >
-              <NvidiaLogo className="size-3.5" />
-              {modelLabel(model)}
-              <IconChevronDown
-                className="size-3 text-muted-foreground"
-                stroke={2}
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-75 rounded-xl p-1.5"
-              sideOffset={6}
-            >
-              <DropdownMenuGroup className="flex flex-col gap-0.5">
-                {NIM_MODELS.map((m) => (
-                  <DropdownMenuItem
-                    className={cn(
-                      "gap-2.5 rounded-md px-2.5 py-2",
-                      m.id === model && "bg-muted"
-                    )}
-                    key={m.id}
-                    onClick={() => setModel(m.id)}
-                  >
-                    <span className="flex grow flex-col gap-0.5">
-                      <span className="flex items-center gap-1.5 text-[13px]/4 font-medium">
-                        <NvidiaLogo className="size-3 shrink-0" />
-                        {m.label}
-                      </span>
-                      <span className="text-[11px]/3.5 text-muted-foreground">
-                        {m.description}
-                      </span>
-                    </span>
-                    {m.id === model && (
-                      <IconCheck className="size-3.5" stroke={2.2} />
-                    )}
-                    <Kbd className="h-4.5 border border-border bg-background px-1.5 font-mono text-[10px]">
-                      {m.reasoning ? "think" : "fast"}
-                    </Kbd>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="grow" />
-          {thread && thread.owned !== false && (
-            <Button
-              aria-label="Share thread"
-              className="size-7.5 rounded-lg text-muted-foreground"
-              onClick={() => void share(thread.id)}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <IconShare className="size-4" stroke={1.8} />
-            </Button>
-          )}
-          <UserMenu />
-        </header>
+                  aria-label="Share thread"
+                  className="size-8 rounded-full text-chat-soft-ink hover:bg-chat-beige hover:text-chat-ink"
+                  onClick={() => void share(thread.id)}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <IconShare className="size-4" stroke={1.8} />
+                </Button>
+              )}
+              <UserMenu />
+            </>
+          }
+          description={
+            thread
+              ? `${modelLabel(model)} · your working companion`
+              : "Your working companion · NVIDIA NIM"
+          }
+          leading={
+            <SidebarTrigger className="size-8 rounded-full text-chat-soft-ink hover:bg-chat-beige hover:text-chat-ink">
+              <IconLayoutSidebar className="size-4" stroke={1.8} />
+            </SidebarTrigger>
+          }
+          onStatusClick={() => setAgentOpen(true)}
+          status={status.status}
+          statusDescription={status.description}
+          statusLabel={status.label}
+          title={thread?.title ?? "AI Slaves"}
+        />
 
         <Conversation
           altModel={modelLabel(altModel)}
           onAction={onAction}
+          onActionResolved={onActionResolved}
           onEdit={edit}
           onOpen={setActiveId}
           onRetry={retry}
+          onSuggest={(text) => send(text, "send")}
           recent={threads.filter((t) => !t.pinned && !t.archived).slice(0, 3)}
           thread={thread}
         />
 
         <Composer
-          attachment={attachment}
           draft={draft}
-          onAttachment={setAttachment}
           onDraft={setDraft}
           onSearch={setWebSearch}
           onSend={send}
@@ -581,6 +755,17 @@ export default function Chat03() {
           streaming={streaming}
         />
       </SidebarInset>
+
+      {agentOpen && (
+        <AgentPanel
+          description={status.description}
+          label={status.label}
+          model={modelLabel(model)}
+          onOpenChange={setAgentOpen}
+          open={agentOpen}
+          status={status.status}
+        />
+      )}
 
       <CommandMenu
         onNew={(text) => {

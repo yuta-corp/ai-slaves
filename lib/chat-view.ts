@@ -1,5 +1,7 @@
 import type { Thread, Turn } from "@/components/chat-03/conversation"
+import type { ActionSummary } from "@/lib/connectors/types"
 import { isProgram } from "@/lib/openui-program"
+import { readSources, type WebSource } from "@/lib/web-sources"
 
 export type StoredConversation = {
   id: string
@@ -14,6 +16,15 @@ export type StoredConversation = {
     role: "USER" | "ASSISTANT"
     content: string
     createdAt: string
+    /** The pages the web search gave the model, null when there were none. */
+    sources?: WebSource[] | null
+  }[]
+  /** The actions that wait for the confirmation of the user. */
+  pendingActions?: {
+    id: string
+    messageId: string
+    tool: string
+    summary: ActionSummary
   }[]
 }
 
@@ -52,6 +63,7 @@ export function toTurn(message: StoredConversation["messages"][number]): Turn {
     text: message.content,
     messageId: message.id,
     day: groupOf(new Date(message.createdAt)),
+    sources: readSources(message.sources),
   }
 }
 
@@ -71,6 +83,17 @@ export function previewOf(text: string) {
 
 export function toThread(conversation: StoredConversation): Thread {
   const turns = conversation.messages.map(toTurn)
+  // The card of confirmation hangs on the answer that asked for the action.
+  for (const action of conversation.pendingActions ?? []) {
+    const turn = turns.find((item) => item.messageId === action.messageId)
+    if (turn) {
+      turn.pending = {
+        id: action.id,
+        tool: action.tool,
+        summary: action.summary,
+      }
+    }
+  }
   const last = turns[turns.length - 1]
   return {
     id: conversation.id,

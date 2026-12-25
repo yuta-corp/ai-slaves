@@ -17,10 +17,16 @@ import {
 } from "@/components/shadcn-space/blocks/dashboard-shell-01/nav-main"
 import { SiteHeader } from "@/components/shadcn-space/blocks/dashboard-shell-01/site-header"
 import { YutaLogo } from "@/components/brand/yuta-logo"
-import { LayoutDashboard, MessageSquare, Users } from "lucide-react"
+import {
+  LayoutDashboard,
+  MessageSquare,
+  Plug,
+  ScrollText,
+  Users,
+} from "lucide-react"
 
-// The navigation of the platform: the dashboard, the chat and the members.
-// The members belong to the administrators.
+// The navigation of the platform: the dashboard, the chat, the connectors
+// and the journal. The members belong to the administrators.
 const navigation = (isAdmin: boolean): NavItem[] => {
   const company: NavItem[] = isAdmin
     ? [
@@ -32,6 +38,8 @@ const navigation = (isAdmin: boolean): NavItem[] => {
     { label: "Workspace", isSection: true },
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { title: "Chat", icon: MessageSquare, href: "/chat" },
+    { title: "Connectors", icon: Plug, href: "/connectors" },
+    { title: "Journal", icon: ScrollText, href: "/journal" },
     ...company,
   ]
 }

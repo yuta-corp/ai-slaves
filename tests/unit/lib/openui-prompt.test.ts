@@ -8,7 +8,7 @@ import { OPENUI_SYSTEM_PROMPT } from "@/lib/openui-prompt"
 describe("OPENUI_SYSTEM_PROMPT", () => {
   it("presents the assistant and the component library to the model", () => {
     expect(OPENUI_SYSTEM_PROMPT).toContain("AI Slaves")
-    expect(OPENUI_SYSTEM_PROMPT).toContain("Stack")
+    expect(OPENUI_SYSTEM_PROMPT).toContain("Card")
     expect(OPENUI_SYSTEM_PROMPT).toContain("Table")
   })
 
@@ -22,5 +22,19 @@ describe("OPENUI_SYSTEM_PROMPT", () => {
 
     expect(source).not.toMatch(/from\s+["']@openuidev\/react-ui["']/)
     expect(source).toContain("@openuidev/react-ui/genui-lib/prompt-options")
+  })
+
+  it("carries the identity and the honesty rule of the platform", () => {
+    expect(OPENUI_SYSTEM_PROMPT).toContain("AI Slaves")
+    expect(OPENUI_SYSTEM_PROMPT).toContain("Never invent data")
+  })
+
+  it("drops the demo habit of inventing plausible data", () => {
+    expect(OPENUI_SYSTEM_PROMPT).not.toMatch(/realistic\/plausible data/i)
+  })
+
+  it("describes the chat library the browser draws", () => {
+    expect(OPENUI_SYSTEM_PROMPT).toContain("FollowUpBlock")
+    expect(OPENUI_SYSTEM_PROMPT).toContain("SectionBlock")
   })
 })
