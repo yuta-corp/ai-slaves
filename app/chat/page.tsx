@@ -46,7 +46,7 @@ import { UserMenu } from "@/components/auth/user-menu"
 import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { questionFromAction } from "@/lib/openui-action"
-import { NIM_MODELS } from "@/lib/nim-models"
+import { availableNimModels, NIM_MODELS } from "@/lib/nim-models"
 import type { AgentStep } from "@/lib/agent-types"
 import type { ActionSummary } from "@/lib/connectors/types"
 import type { WebSource } from "@/lib/tavily"
@@ -94,11 +94,14 @@ type AskOptions = {
 const modelLabel = (id: string) =>
   NIM_MODELS.find((model) => model.id === id)?.label ?? id
 
+const MODELS_CACHE_KEY = "ai-slaves:nim-models"
+
 export default function Chat03() {
   const router = useRouter()
   const [threads, setThreads] = useState<Thread[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
+  const [models, setModels] = useState(NIM_MODELS)
   const [model, setModel] = useState(NIM_MODELS[0].id)
   const [webSearch, setWebSearch] = useState(false)
   const [search, setSearch] = useState(false)
@@ -112,7 +115,7 @@ export default function Chat03() {
 
   const thread = threads.find((t) => t.id === activeId) ?? null
   const streaming = thread?.turns.some((t) => t.streaming) ?? false
-  const altModel = NIM_MODELS.find((m) => m.id !== model)?.id ?? model
+  const altModel = models.find((m) => m.id !== model)?.id ?? model
   const status = chatStatus(thread)
 
   // The session can expire and the role can be revoked while the chat is
@@ -174,6 +177,61 @@ export default function Chat03() {
       }
     }
     void load()
+    return () => {
+      cancelled = true
+    }
+  }, [refused])
+
+  // The provider retires models without a deploy: once per browser session,
+  // narrow the picker to the curated models the catalogue still reports.
+  useEffect(() => {
+    let cancelled = false
+    const apply = (ids: string[]) => {
+      const available = availableNimModels(ids)
+      if (cancelled || available.length === 0) {
+        return false
+      }
+      setModels(available)
+      setModel((current) =>
+        available.some((m) => m.id === current) ? current : available[0].id
+      )
+      return true
+    }
+    try {
+      const cached = window.sessionStorage.getItem(MODELS_CACHE_KEY)
+      if (cached) {
+        const ids: unknown = JSON.parse(cached)
+        if (
+          Array.isArray(ids) &&
+          ids.every((id) => typeof id === "string") &&
+          apply(ids as string[])
+        ) {
+          return
+        }
+      }
+    } catch {
+      // A missing or broken cache falls through to the refresh.
+    }
+    const load = async () => {
+      const response = await fetch("/api/models")
+      if (refused(response) || !response.ok) {
+        return
+      }
+      const payload = (await response.json()) as { models?: unknown }
+      if (!Array.isArray(payload.models)) {
+        return
+      }
+      const ids = payload.models.filter(
+        (id): id is string => typeof id === "string"
+      )
+      try {
+        window.sessionStorage.setItem(MODELS_CACHE_KEY, JSON.stringify(ids))
+      } catch {
+        // Storage can be refused: the refreshed list still applies.
+      }
+      apply(ids)
+    }
+    void load().catch(() => {})
     return () => {
       cancelled = true
     }
@@ -465,7 +523,7 @@ export default function Chat03() {
       return
     }
     const modelId = next
-      ? (NIM_MODELS.find((m) => m.label === next)?.id ?? next)
+      ? (models.find((m) => m.label === next)?.id ?? next)
       : model
     if (next) {
       setModel(modelId)
@@ -673,7 +731,7 @@ export default function Chat03() {
                   sideOffset={6}
                 >
                   <DropdownMenuGroup className="flex flex-col gap-0.5">
-                    {NIM_MODELS.map((m) => (
+                    {models.map((m) => (
                       <DropdownMenuItem
                         className={cn(
                           "gap-2.5 rounded-xl px-2.5 py-2 focus:bg-chat-beige",
