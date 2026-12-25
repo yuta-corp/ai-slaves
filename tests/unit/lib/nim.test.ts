@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { chatCompletion, chatCompletionStream } from "@/lib/nim"
+import {
+  chatCompletion,
+  chatCompletionStream,
+  listNimModels,
+  probeNimModel,
+} from "@/lib/nim"
 
 function mockFetch(response: Response) {
   const fetchMock = vi.fn<
@@ -21,6 +26,49 @@ function jsonResponse(body: unknown, init?: ResponseInit) {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+})
+
+describe("listNimModels", () => {
+  it("returns the model ids the catalogue publishes", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    const fetchMock = mockFetch(
+      jsonResponse({
+        object: "list",
+        data: [
+          { id: "poolside/laguna-xs-2.1", object: "model" },
+          { id: "nvidia/nemotron-3.5-lightning-30b-a3b", object: "model" },
+        ],
+      })
+    )
+
+    await expect(listNimModels()).resolves.toEqual([
+      "poolside/laguna-xs-2.1",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+    ])
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://integrate.api.nvidia.com/v1/models"
+    )
+  })
+})
+
+describe("probeNimModel", () => {
+  it("reports true when a tiny completion succeeds", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockFetch(jsonResponse({ choices: [{ message: { content: "ok" } }] }))
+
+    await expect(
+      probeNimModel("nvidia/nemotron-3.5-lightning-30b-a3b")
+    ).resolves.toBe(true)
+  })
+
+  it("reports false when the model refuses the request", async () => {
+    vi.stubEnv("NVIDIA_NIM_API_KEY", "nvapi-test-key")
+    mockFetch(new Response("gone", { status: 410 }))
+
+    await expect(
+      probeNimModel("mistralai/mistral-large-4-1t-a52b")
+    ).resolves.toBe(false)
+  })
 })
 
 describe("chatCompletion", () => {
