@@ -40,16 +40,19 @@ import {
   type Turn,
 } from "@/components/chat-03/conversation"
 import { AgentChatHeader } from "@/components/ui/agent-chat"
+import { AgentState } from "@/components/ui/agent-state"
 import { chatFonts } from "@/app/chat/fonts"
 import { NvidiaLogo } from "@/components/brand/nvidia-logo"
 import { UserMenu } from "@/components/auth/user-menu"
-import { chatHeaders, rememberShareToken } from "@/lib/chat-client"
+import {
+  chatHeaders,
+  readChatStream,
+  rememberShareToken,
+  type ChatResponse,
+} from "@/lib/chat-client"
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { questionFromAction } from "@/lib/openui-action"
 import { availableNimModels, NIM_MODELS } from "@/lib/nim-models"
-import type { AgentStep } from "@/lib/agent-types"
-import type { ActionSummary } from "@/lib/connectors/types"
-import type { WebSource } from "@/lib/tavily"
 import type { ActionResolution } from "@/components/chat-03/confirmation-card"
 
 // The particle figure is WebGL and large: it only loads when the panel opens.
@@ -60,29 +63,6 @@ const AgentPanel = dynamic(
     ),
   { ssr: false }
 )
-
-type ChatResponse = {
-  conversationId: string
-  messageId: string
-  userMessageId: string
-  reply: string
-  reasoning: string | null
-  steps: AgentStep[]
-  sources: WebSource[]
-  pending: {
-    id: string | null
-    tool: string
-    summary: ActionSummary
-  } | null
-}
-
-// The answer streams as newline-delimited JSON: the text arrives as the
-// model writes it, then the payload closes the stream.
-type ChatStreamEvent =
-  | { type: "delta"; text: string }
-  | { type: "reset" }
-  | { type: "done"; payload: ChatResponse }
-  | { type: "error"; message: string }
 
 type AskOptions = {
   action?: "send" | "regenerate" | "replace"
@@ -277,13 +257,7 @@ export default function Chat03() {
         }
         throw new Error(`chat request failed (${response.status})`)
       }
-      const reader = response.body?.getReader()
-      if (!reader) {
-        throw new Error("the response has no body")
-      }
-      const decoder = new TextDecoder()
       const result: { payload: ChatResponse | null } = { payload: null }
-      let buffer = ""
       let arriving = ""
       let failure: string | null = null
       let frame = 0
@@ -307,11 +281,8 @@ export default function Chat03() {
           frame = requestAnimationFrame(flush)
         }
       }
-      const handle = (line: string) => {
-        if (!line.trim()) {
-          return
-        }
-        const event = JSON.parse(line) as ChatStreamEvent
+
+      await readChatStream(response, (event) => {
         if (event.type === "delta") {
           arriving += event.text
           schedule()
@@ -323,25 +294,8 @@ export default function Chat03() {
         } else if (event.type === "error") {
           failure = event.message
         }
-      }
+      })
 
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) {
-          break
-        }
-        buffer += decoder.decode(value, { stream: true })
-        let newline = buffer.indexOf("\n")
-        while (newline >= 0) {
-          handle(buffer.slice(0, newline))
-          buffer = buffer.slice(newline + 1)
-          newline = buffer.indexOf("\n")
-        }
-      }
-      buffer += decoder.decode()
-      if (buffer.trim()) {
-        handle(buffer)
-      }
       if (frame !== 0) {
         cancelAnimationFrame(frame)
       }
@@ -784,12 +738,26 @@ export default function Chat03() {
               <IconLayoutSidebar className="size-4" stroke={1.8} />
             </SidebarTrigger>
           }
-          onStatusClick={() => setAgentOpen(true)}
-          status={status.status}
-          statusDescription={status.description}
-          statusLabel={status.label}
           title={thread?.title ?? "AI Slaves"}
         />
+
+        {/* The agent's living status: the presence the conversation watches,
+            ten percent of the page, in the chat and not in the top bar. */}
+        <div className="flex h-[10dvh] max-h-24 min-h-14 shrink-0 items-center justify-center border-b border-chat-line/50 bg-chat-canvas/40">
+          <button
+            aria-label={`Agent status: ${status.label}. Open the agent panel`}
+            className="rounded-2xl transition-colors outline-none hover:bg-chat-beige/60 focus-visible:ring-3 focus-visible:ring-chat-brand/40"
+            onClick={() => setAgentOpen(true)}
+            type="button"
+          >
+            <AgentState
+              description={status.description}
+              label={status.label}
+              size="sm"
+              status={status.status}
+            />
+          </button>
+        </div>
 
         <Conversation
           altModel={modelLabel(altModel)}

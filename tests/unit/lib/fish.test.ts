@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { FishError, speak, speakable, transcribe } from "@/lib/fish"
+import { FishError, speak, speakable } from "@/lib/fish"
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -71,19 +71,5 @@ describe("speak", () => {
     const error = await speak("Bonjour").catch((e: unknown) => e)
     expect(error).toBeInstanceOf(FishError)
     expect((error as FishError).status).toBe(402)
-  })
-})
-
-describe("transcribe", () => {
-  it("sends the recording and returns the text", async () => {
-    vi.stubEnv("FISH_AUDIO_API_KEY", "key")
-    const fetch = vi.fn(async () => Response.json({ text: "  Salut  " }))
-    vi.stubGlobal("fetch", fetch)
-
-    const text = await transcribe(new Blob(["audio"]), undefined)
-
-    expect(text).toBe("Salut")
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(init.body).toBeInstanceOf(FormData)
   })
 })

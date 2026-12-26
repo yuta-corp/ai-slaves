@@ -12,6 +12,7 @@
  *   <ParticleAgent state="thinking" className="h-[600px]" />
  */
 
+import { useTheme } from "next-themes"
 import { useEffect, useRef, useSyncExternalStore } from "react"
 
 /* ───────────────────────────── Shapes ───────────────────────────── */
@@ -421,6 +422,7 @@ uniform vec3 uHugFlow;  // x: how much the frame is moving, 0 still..1 flowing; 
 uniform float uPx;      // one CSS pixel, in shape units
 uniform float uDpr;
 uniform float uDensity; // light per grain; less when the figure is drawn small
+uniform float uInk;     // 1: light grains on ink (dark). 0: dark grains on paper (light).
 
 varying float vAlpha;
 varying vec3 vColor;
@@ -1009,7 +1011,8 @@ void main() {
   float deep = step(core4.x, screen.x) * step(screen.x, core4.z) * step(core4.w, screen.y) * step(screen.y, core4.y);
   light *= 1.0 - mix(inside * uOccOn.x * (1.0 - hugW), deep * armC.z, isLimb);
 
-  vColor = mix(vec3(1.0), vec3(1.0, 0.72, 0.44), armC.y * isHand);
+  vec3 inkColor = mix(vec3(0.04), vec3(1.0), uInk);
+  vColor = mix(inkColor, vec3(1.0, 0.72, 0.44), armC.y * isHand * uInk);
 
   // Grains barely change size with brightness; light is carried by how
   // opaque each one is and by how many overlap.
@@ -1222,6 +1225,11 @@ interface Options {
   /** Microphone loudness, 0..1. Only read in the "voice" state. */
   level: { readonly current: number }
   /**
+   * 1 draws light grains on ink (dark theme), 0 dark grains on paper (light
+   * theme). Read every frame, so a theme switch repaints without a restart.
+   */
+  ink?: { readonly current: number }
+  /**
    * The mouth shape for the "speaking" state, when the page is saying real
    * words: `open` 0..1 and `wide` (1 neutral, less for o/u, more for e/i).
    * Null, or left out, and the mouth babbles on its own. Read every frame.
@@ -1248,7 +1256,7 @@ const clamp = (x: number, lo: number, hi: number) =>
 /** Returns null where WebGL is unavailable; the page stands without it. */
 function createFigure(
   canvas: HTMLCanvasElement,
-  { reduced, pointer, level, rig, mouth }: Options
+  { reduced, pointer, level, rig, mouth, ink }: Options
 ): FigureEngine | null {
   const gl = canvas.getContext("webgl", {
     alpha: true,
@@ -1402,6 +1410,7 @@ function createFigure(
   const uPx = uniform("uPx")
   const uDpr = uniform("uDpr")
   const uDensity = uniform("uDensity")
+  const uInk = uniform("uInk")
   const patternNames = Object.keys(PATTERNS) as PatternState[]
   const patternUniforms = patternNames.map((name) => uniform(PATTERNS[name]))
   /** Current weight of each pattern, eased toward 1 for the active state. */
@@ -1499,6 +1508,7 @@ function createFigure(
     // Drawn small, the same grains land on far fewer pixels and pile up into
     // a white blot. Below about 150px a head, each gives proportionally less.
     gl.uniform1f(uDensity, clamp((unit / 150) ** 0.9, 0.16, 1))
+    gl.uniform1f(uInk, ink?.current ?? 1)
 
     // Pixels to shape units: from the figure's centre, y up.
     const ux = (px: number) => (px - cx) / unit
@@ -1770,12 +1780,27 @@ export function ParticleAgent({
   const pointer = useRef<PointerState>({ x: 0, y: 0, on: false })
   const loudness = useRef(0)
   const reduced = useReducedMotion()
+  // The figure is light grains on ink, unless the theme is light: then its
+  // grains turn dark on paper. undefined (server, first paint) reads as dark.
+  const { resolvedTheme } = useTheme()
+  const dark = resolvedTheme !== "light"
+  const ink = useRef(dark ? 1 : 0)
+
+  useEffect(() => {
+    ink.current = dark ? 1 : 0
+    engine.current?.refresh()
+  }, [dark])
 
   useEffect(() => {
     const el = canvas.current
     const home = slot.current
     if (!el || !home) return
-    const figure = createFigure(el, { reduced, pointer, level: loudness })
+    const figure = createFigure(el, {
+      reduced,
+      pointer,
+      level: loudness,
+      ink,
+    })
     if (!figure) return
     engine.current = figure
 
@@ -1841,7 +1866,10 @@ export function ParticleAgent({
     // inset-0" or "h-[600px] w-full" both work); the inner box is what the
     // canvas is positioned against.
     <div
-      className={`overflow-hidden bg-black ${className ?? "relative h-[560px] w-full"}`}
+      suppressHydrationWarning
+      className={`overflow-hidden ${
+        dark ? "bg-black" : "bg-transparent"
+      } ${className ?? "relative h-[560px] w-full"}`}
       onPointerMove={(event) => {
         if (event.pointerType === "touch") return
         pointer.current = { x: event.clientX, y: event.clientY, on: resting }

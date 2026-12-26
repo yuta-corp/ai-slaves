@@ -18,6 +18,7 @@ import {
 import { SiteHeader } from "@/components/shadcn-space/blocks/dashboard-shell-01/site-header"
 import { YutaLogo } from "@/components/brand/yuta-logo"
 import {
+  Bot,
   LayoutDashboard,
   MessageSquare,
   Plug,
@@ -38,6 +39,7 @@ const navigation = (isAdmin: boolean): NavItem[] => {
     { label: "Workspace", isSection: true },
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { title: "Chat", icon: MessageSquare, href: "/chat" },
+    { title: "Agents", icon: Bot, href: "/agents" },
     { title: "Connectors", icon: Plug, href: "/connectors" },
     { title: "Journal", icon: ScrollText, href: "/journal" },
     ...company,
