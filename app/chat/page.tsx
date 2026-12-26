@@ -7,14 +7,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { ActionEvent } from "@openuidev/react-lang"
 import { safeOpenUrl } from "@openuidev/react-ui"
 import { Button } from "@/components/ui/button"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
+import { SidebarTrigger } from "@/components/ui/sidebar"
+import AppSidebar from "@/components/shadcn-space/blocks/dashboard-shell-01/app-sidebar"
 import { cn } from "@/lib/utils"
 import {
-  ChatSidebar,
+  ChatConversations,
   type ThreadUpdate,
 } from "@/components/chat-03/chat-sidebar"
 import { CommandMenu } from "@/components/chat-03/command-menu"
@@ -38,6 +35,7 @@ import {
 import { type StoredConversation, toThread } from "@/lib/chat-view"
 import { questionFromAction } from "@/lib/openui-action"
 import { availableNimModels, NIM_MODELS } from "@/lib/nim-models"
+import { authClient } from "@/lib/auth-client"
 import type { ActionResolution } from "@/components/chat-03/confirmation-card"
 
 // The particle figure is WebGL and large: it only loads when the panel opens.
@@ -63,6 +61,8 @@ const MODELS_CACHE_KEY = "ai-slaves:nim-models"
 
 export default function Chat03() {
   const router = useRouter()
+  const { data: session } = authClient.useSession()
+  const isAdmin = session?.user.role === "ADMIN"
   const [threads, setThreads] = useState<Thread[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
@@ -618,24 +618,27 @@ export default function Chat03() {
   }
 
   return (
-    <SidebarProvider
+    <AppSidebar
       className={cn("agent-chat h-dvh min-h-0", chatFonts)}
-      style={{ "--sidebar-width": "260px" } as React.CSSProperties}
+      conversations={
+        <ChatConversations
+          activeId={activeId}
+          onDelete={remove}
+          onNew={() => {
+            setActiveId(null)
+            setPendingReplace(null)
+          }}
+          onSearch={() => setSearch(true)}
+          onSelect={setActiveId}
+          onShare={share}
+          onUpdate={update}
+          threads={threads}
+        />
+      }
+      isAdmin={isAdmin}
+      withSiteHeader={false}
     >
-      <ChatSidebar
-        activeId={activeId}
-        onDelete={remove}
-        onNew={() => {
-          setActiveId(null)
-          setPendingReplace(null)
-        }}
-        onSearch={() => setSearch(true)}
-        onSelect={setActiveId}
-        onShare={share}
-        onUpdate={update}
-        threads={threads}
-      />
-      <SidebarInset className="min-h-0 bg-background">
+      <div className="flex h-full min-h-0 flex-col">
         <AgentChatHeader
           actions={
             <>
@@ -721,7 +724,7 @@ export default function Chat03() {
           streaming={streaming}
           onStop={stop}
         />
-      </SidebarInset>
+      </div>
 
       {agentOpen && (
         <AgentPanel
@@ -744,6 +747,6 @@ export default function Chat03() {
         open={search}
         threads={threads}
       />
-    </SidebarProvider>
+    </AppSidebar>
   )
 }
