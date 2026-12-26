@@ -1,26 +1,12 @@
 "use client"
 
-import {
-  IconCheck,
-  IconChevronDown,
-  IconLayoutSidebar,
-  IconShare,
-  IconSparkles,
-} from "@tabler/icons-react"
+import { IconLayoutSidebar, IconShare, IconSparkles } from "@tabler/icons-react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ActionEvent } from "@openuidev/react-lang"
 import { safeOpenUrl } from "@openuidev/react-ui"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Kbd } from "@/components/ui/kbd"
 import {
   SidebarInset,
   SidebarProvider,
@@ -32,7 +18,7 @@ import {
   type ThreadUpdate,
 } from "@/components/chat-03/chat-sidebar"
 import { CommandMenu } from "@/components/chat-03/command-menu"
-import { Composer } from "@/components/chat-03/composer"
+import { AIComposer } from "@/components/ui/ai-composer"
 import {
   Conversation,
   chatStatus,
@@ -42,7 +28,6 @@ import {
 import { AgentChatHeader } from "@/components/ui/agent-chat"
 import { AgentState } from "@/components/ui/agent-state"
 import { chatFonts } from "@/app/chat/fonts"
-import { NvidiaLogo } from "@/components/brand/nvidia-logo"
 import { UserMenu } from "@/components/auth/user-menu"
 import {
   chatHeaders,
@@ -663,57 +648,6 @@ export default function Chat03() {
               >
                 <IconSparkles className="size-4" stroke={1.8} />
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      className="h-8 gap-1.5 rounded-full border border-chat-line bg-chat-paper px-3 text-[12.5px] font-medium text-chat-ink hover:bg-chat-beige dark:bg-chat-paper"
-                      variant="outline"
-                    />
-                  }
-                >
-                  <NvidiaLogo className="size-3.5" />
-                  <span className="hidden sm:inline">{modelLabel(model)}</span>
-                  <IconChevronDown
-                    className="size-3 text-chat-soft-ink"
-                    stroke={2}
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="agent-chat w-75 rounded-2xl border-chat-line bg-chat-paper p-1.5 text-chat-ink shadow-[var(--chat-shadow)]"
-                  sideOffset={6}
-                >
-                  <DropdownMenuGroup className="flex flex-col gap-0.5">
-                    {models.map((m) => (
-                      <DropdownMenuItem
-                        className={cn(
-                          "gap-2.5 rounded-xl px-2.5 py-2 focus:bg-chat-beige",
-                          m.id === model && "bg-chat-beige/70"
-                        )}
-                        key={m.id}
-                        onClick={() => setModel(m.id)}
-                      >
-                        <span className="flex grow flex-col gap-0.5">
-                          <span className="flex items-center gap-1.5 text-[13px]/4 font-medium">
-                            <NvidiaLogo className="size-3 shrink-0" />
-                            {m.label}
-                          </span>
-                          <span className="text-[11px]/3.5 text-chat-soft-ink">
-                            {m.description}
-                          </span>
-                        </span>
-                        {m.id === model && (
-                          <IconCheck className="size-3.5" stroke={2.2} />
-                        )}
-                        <Kbd className="h-4.5 border border-chat-line bg-chat-canvas px-1.5 font-mono text-[10px]">
-                          {m.reasoning ? "think" : "fast"}
-                        </Kbd>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
               {thread && thread.owned !== false && (
                 <Button
                   aria-label="Share thread"
@@ -771,14 +705,21 @@ export default function Chat03() {
           thread={thread}
         />
 
-        <Composer
-          draft={draft}
-          onDraft={setDraft}
-          onSearch={setWebSearch}
-          onSend={send}
-          onStop={stop}
+        <AIComposer
+          models={models.map((m) => ({
+            id: m.id,
+            name: m.label,
+            note: m.description,
+          }))}
+          model={model}
+          onModelChange={setModel}
+          value={draft}
+          onValueChange={setDraft}
           search={webSearch}
+          onSearchChange={setWebSearch}
+          onSubmit={() => send()}
           streaming={streaming}
+          onStop={stop}
         />
       </SidebarInset>
 
