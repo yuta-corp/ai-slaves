@@ -3,7 +3,6 @@
 import * as React from "react"
 import { IconAlertCircle, IconCheck, IconLoader } from "@tabler/icons-react"
 
-import { AgentState, type AgentStatus } from "@/components/ui/agent-state"
 import { cn } from "@/lib/utils"
 
 export type AgentChatStepStatus = "pending" | "current" | "complete" | "error"
@@ -18,37 +17,20 @@ export type AgentChatStep = {
 type HeaderProps = {
   title: string
   description?: string
-  status?: AgentStatus
-  statusLabel?: string
-  statusDescription?: string
-  onStatusClick?: () => void
   leading?: React.ReactNode
   actions?: React.ReactNode
   className?: string
 }
 
-/** The quiet top bar: title, model line, the living status and the tools. */
+/** The quiet top bar: title, model line and the tools. The living status
+ *  lives in the chat itself, under this bar. */
 export function AgentChatHeader({
   title,
   description,
-  status = "idle",
-  statusLabel,
-  statusDescription,
-  onStatusClick,
   leading,
   actions,
   className,
 }: HeaderProps) {
-  const state = (
-    <AgentState
-      className="rounded-2xl px-2 py-1 transition-colors [&_.v-agent-state__copy]:min-w-0 [&_.v-agent-state__label]:whitespace-nowrap"
-      description={statusDescription}
-      label={statusLabel}
-      size="sm"
-      status={status}
-    />
-  )
-
   return (
     <header
       data-slot="agent-chat-header"
@@ -66,30 +48,6 @@ export function AgentChatHeader({
           <p className="truncate text-[12px]/4.5 text-chat-soft-ink">
             {description}
           </p>
-        )}
-      </div>
-      <span
-        aria-atomic="true"
-        aria-live="polite"
-        className="sr-only"
-        role="status"
-      >
-        {statusLabel ?? status}
-        {statusDescription ? ` — ${statusDescription}` : ""}
-      </span>
-      <div className="hidden shrink-0 items-center lg:flex">
-        {onStatusClick ? (
-          <button
-            aria-label={`Agent status: ${statusLabel ?? status}. Open the agent panel`}
-            className="rounded-2xl transition-colors outline-none hover:bg-chat-beige/70 focus-visible:ring-3 focus-visible:ring-chat-brand/40"
-            onClick={onStatusClick}
-            title="Open the agent panel"
-            type="button"
-          >
-            <span aria-hidden="true">{state}</span>
-          </button>
-        ) : (
-          <span aria-hidden="true">{state}</span>
         )}
       </div>
       {actions && (

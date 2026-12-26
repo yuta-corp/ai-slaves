@@ -20,7 +20,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
 import { Spinner } from "@/components/ui/spinner"
-import { AgentState, type AgentStatus } from "@/components/ui/agent-state"
+import { type AgentStatus } from "@/components/ui/agent-state"
 import { AgentChatMessage } from "@/components/ui/agent-chat"
 import { MotionPresence, MotionSurface } from "@/components/ui/presence"
 import {
@@ -185,9 +185,6 @@ export function Conversation({
             preset="fade"
           >
             <div className="flex flex-col items-center gap-3">
-              <span className="rounded-full border border-chat-line bg-chat-paper px-3 py-1 text-[10.5px] font-semibold tracking-[0.09em] text-chat-soft-ink uppercase">
-                AI Slaves
-              </span>
               <h2 className="font-display text-[34px]/10 font-medium tracking-[-0.03em] text-balance text-chat-ink sm:text-[40px]/11">
                 Where should we start?
               </h2>
@@ -270,14 +267,6 @@ export function Conversation({
       {icon}
     </Button>
   )
-
-  const lastTurn = thread.turns[thread.turns.length - 1]
-  const terminal =
-    lastTurn?.role === "assistant" &&
-    Boolean(lastTurn.text) &&
-    !lastTurn.streaming &&
-    !lastTurn.error &&
-    !lastTurn.pending
 
   return (
     <MessageScrollerProvider autoScroll>
@@ -398,23 +387,6 @@ export function Conversation({
                 </Fragment>
               )
             })}
-            <MotionPresence>
-              {terminal && lastTurn && (
-                <MotionSurface
-                  className="pt-1"
-                  key={`complete-${lastTurn.id}`}
-                  preset="scale"
-                >
-                  <AgentState
-                    aria-live="off"
-                    description="Review the answer above, or ask a follow-up whenever you are ready."
-                    label="Answer ready"
-                    size="sm"
-                    status="complete"
-                  />
-                </MotionSurface>
-              )}
-            </MotionPresence>
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton
