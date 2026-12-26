@@ -11,7 +11,10 @@ import {
   IconPlayerStopFilled,
 } from "@tabler/icons-react"
 
-import { DotAgent, type DotAgentState } from "@/components/orbui/dot-agent"
+import {
+  ParticleAgent,
+  type ParticleAgentState,
+} from "@/components/ui/particle-agent"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useDictation } from "@/hooks/use-dictation"
@@ -26,8 +29,9 @@ type Message = {
   error?: boolean
 }
 
-// The agent's own room: the dot figure is the presence, the conversation
-// stays short. For now it only talks; the responsibilities come later.
+// The agent's own room: the particle figure is the presence, the conversation
+// stays short. For now it only talks; the responsibilities come later. The
+// figure is drawn in light on black, so the room is dark whatever the theme.
 export default function AgentsPage() {
   const router = useRouter()
   const [messages, setMessages] = useState<Message[]>([])
@@ -52,14 +56,18 @@ export default function AgentsPage() {
   const transcribing = dictationStatus === "transcribing"
 
   // The figure wears what the exchange is doing: listening while you write,
-  // thinking before the first token, speaking while the answer arrives.
-  const agentState: DotAgentState = busy
-    ? messages[messages.length - 1]?.text
-      ? "speaking"
+  // thinking before the first token, streaming the answer as it arrives,
+  // glitching while an error is on screen.
+  const last = messages[messages.length - 1]
+  const agentState: ParticleAgentState = busy
+    ? last?.text
+      ? "streaming"
       : "thinking"
     : draft.trim() || recording
       ? "listening"
-      : "idle"
+      : last?.error
+        ? "error"
+        : "idle"
 
   useEffect(() => {
     scroll.current?.scrollTo({ top: scroll.current.scrollHeight })
@@ -143,28 +151,28 @@ export default function AgentsPage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
+    <div className="dark flex h-dvh flex-col bg-black">
       <header className="flex shrink-0 items-center gap-2 px-4 py-2.5">
         <Link
           aria-label="Back to the chat"
-          className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex size-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
           href="/chat"
         >
           <IconArrowLeft className="size-4" stroke={1.8} />
         </Link>
-        <span className="text-[13px] font-medium tracking-tight text-muted-foreground">
+        <span className="text-[13px] font-medium tracking-tight text-white/50">
           Agent
         </span>
       </header>
 
-      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col px-4">
-        <div className="flex shrink-0 items-center justify-center pt-2">
-          <DotAgent interactive size="min(34dvh, 300px)" state={agentState} />
+      <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4">
+        <div className="h-[min(42dvh,420px)] w-full shrink-0">
+          <ParticleAgent className="h-full w-full" state={agentState} />
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto py-4" ref={scroll}>
           {messages.length === 0 ? (
-            <p className="pt-4 text-center text-[13px]/5 text-muted-foreground">
+            <p className="pt-4 text-center text-[13px]/5 text-white/40">
               {recording
                 ? "Listening — speak naturally, then stop."
                 : "Talk to your agent. For now it only answers."}
@@ -183,10 +191,10 @@ export default function AgentsPage() {
                     className={cn(
                       "max-w-[85%] rounded-2xl px-3.5 py-2 text-[14px]/6 wrap-break-word whitespace-pre-wrap",
                       message.role === "user"
-                        ? "rounded-br-md bg-muted text-foreground"
+                        ? "rounded-br-md bg-white/10 text-white"
                         : message.error
-                          ? "rounded-bl-md border border-destructive/30 bg-destructive/5 text-destructive"
-                          : "rounded-bl-md border border-border/60 bg-card text-card-foreground"
+                          ? "rounded-bl-md border border-red-400/30 bg-red-400/10 text-red-300"
+                          : "rounded-bl-md border border-white/10 bg-white/5 text-white/90"
                     )}
                   >
                     {message.text ||
@@ -199,21 +207,21 @@ export default function AgentsPage() {
         </div>
 
         {dictationError && (
-          <p className="pb-1 text-[12.5px]/4.5 text-destructive" role="alert">
+          <p className="pb-1 text-[12.5px]/4.5 text-red-300" role="alert">
             {dictationError}
           </p>
         )}
         {recording && interim ? (
           <p
             aria-hidden="true"
-            className="truncate pb-1 text-center text-[12px]/4.5 text-muted-foreground italic"
+            className="truncate pb-1 text-center text-[12px]/4.5 text-white/40 italic"
           >
             {interim}
           </p>
         ) : null}
 
         <form
-          className="flex shrink-0 items-end gap-2 border-t border-border/60 py-3"
+          className="flex shrink-0 items-end gap-2 border-t border-white/10 py-3"
           onSubmit={(event) => {
             event.preventDefault()
             void send()
@@ -221,7 +229,7 @@ export default function AgentsPage() {
         >
           <Textarea
             aria-label="Message the agent"
-            className="max-h-40 min-h-10 flex-1 rounded-2xl px-3.5 py-2.5 text-[14px]/6"
+            className="max-h-40 min-h-10 flex-1 rounded-2xl border-white/15 bg-white/5 px-3.5 py-2.5 text-[14px]/6 text-white placeholder:text-white/35 focus-visible:border-white/30 focus-visible:ring-white/10 dark:bg-white/5"
             disabled={transcribing}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -251,9 +259,9 @@ export default function AgentsPage() {
               }
               aria-pressed={recording}
               className={cn(
-                "size-10 shrink-0 rounded-full",
+                "size-10 shrink-0 rounded-full text-white/60 hover:bg-white/10 hover:text-white",
                 recording &&
-                  "bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive"
+                  "bg-red-400/15 text-red-300 hover:bg-red-400/20 hover:text-red-300"
               )}
               disabled={transcribing}
               onClick={() => (recording ? stop() : void start())}
@@ -273,7 +281,7 @@ export default function AgentsPage() {
           {busy ? (
             <Button
               aria-label="Stop the answer"
-              className="size-10 shrink-0 rounded-full"
+              className="size-10 shrink-0 rounded-full text-white/60 hover:bg-white/10 hover:text-white"
               onClick={() => abort.current?.abort()}
               size="icon-sm"
               type="button"

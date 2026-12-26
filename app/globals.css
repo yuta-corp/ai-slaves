@@ -82,8 +82,6 @@
 :root {
     --background: oklch(0.994 0 89.9);
     --foreground: oklch(0.191 0 89.9);
-    /* The DotAgent draws its dots in the theme ink; it follows the theme. */
-    --orb-text-primary: var(--foreground);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.191 0 89.9);
     --popover: oklch(1 0 0);
