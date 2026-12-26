@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth"
-import { FishError, transcribe } from "@/lib/fish"
+import { transcribe } from "@/lib/groq"
 import { canChat } from "@/lib/roles"
 
 // The recording is bounded: a dictation is a question, not a meeting.
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   if (!canChat(session.user.role)) {
     return Response.json({ error: "forbidden" }, { status: 403 })
   }
-  if (!process.env.FISH_AUDIO_API_KEY) {
+  if (!process.env.GROQ_API_KEY) {
     return Response.json(
       { error: "the voice is not configured" },
       { status: 503 }
@@ -88,12 +88,6 @@ export async function POST(request: Request) {
     return Response.json({ text })
   } catch (error) {
     console.error("voice: the transcription failed", error)
-    if (error instanceof FishError && error.status === 402) {
-      return Response.json(
-        { error: "Dictation needs credit on the Fish Audio account." },
-        { status: 503 }
-      )
-    }
     return Response.json(
       { error: "the recording could not be transcribed" },
       { status: 502 }
