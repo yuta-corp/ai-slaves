@@ -11,10 +11,12 @@ function request(path: string, cookie?: string) {
 
 describe("proxy", () => {
   it("leaves the public pages alone", () => {
-    const response = proxy(request("/"))
+    for (const path of ["/", "/sign-in", "/sign-up", "/terms"]) {
+      const response = proxy(request(path))
 
-    expect(response.status).toBe(200)
-    expect(response.headers.get("location")).toBeNull()
+      expect(response.status).toBe(200)
+      expect(response.headers.get("location")).toBeNull()
+    }
   })
 
   it("redirects to the sign-in page without a session cookie", () => {
