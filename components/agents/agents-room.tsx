@@ -59,10 +59,6 @@ export function AgentsRoom() {
   const endedRef = useRef(false)
   const handlerRef = useRef<(text: string) => void>(() => {})
   const rearmRef = useRef<() => void>(() => {})
-  const dictationCtl = useRef<{ start: () => void; stop: () => void }>({
-    start: () => {},
-    stop: () => {},
-  })
 
   // The spoken words reach the room through one callback: in a conversation it
   // starts the turn, otherwise it fills the draft.
@@ -157,17 +153,24 @@ export function AgentsRoom() {
       }
       throw new Error(`chat request failed (${response.status})`)
     }
-    await readChatStream(response, (event) => {
-      if (event.type === "delta") {
-        answer += event.text
-        onDelta(event.text)
-      } else if (event.type === "reset") {
-        answer = ""
-        onReset()
-      } else if (event.type === "error") {
-        throw new Error(event.message)
-      }
-    })
+    try {
+      await readChatStream(response, (event) => {
+        if (event.type === "delta") {
+          answer += event.text
+          onDelta(event.text)
+        } else if (event.type === "reset") {
+          answer = ""
+          onReset()
+        } else if (event.type === "error") {
+          throw new Error(event.message)
+        }
+      })
+    } catch (error) {
+      // The stream broke (a server error event): close the connection instead
+      // of letting it hang until the garbage collector collects it.
+      controller.abort()
+      throw error
+    }
     return answer
   }
 
@@ -272,7 +275,7 @@ export function AgentsRoom() {
         setPhase("speaking")
         await speakAnswer(answer)
       }
-      rearm()
+      rearmRef.current()
     } catch {
       patch(replyId, (m) => ({
         ...m,
@@ -280,11 +283,7 @@ export function AgentsRoom() {
         text: m.text || "The answer was interrupted.",
       }))
       setBusy(false)
-      rearm()
-    } finally {
-      if (abort.current) {
-        abort.current = null
-      }
+      rearmRef.current()
     }
   }
 
@@ -323,9 +322,6 @@ export function AgentsRoom() {
       }))
     } finally {
       setBusy(false)
-      if (abort.current) {
-        abort.current = null
-      }
     }
   }
 
@@ -364,7 +360,6 @@ export function AgentsRoom() {
   useEffect(() => {
     handlerRef.current = (text: string) => void runTurn(text)
     rearmRef.current = rearm
-    dictationCtl.current = { start: startDictation, stop: stopDictation }
   })
 
   // The microphone and the voice never outlive the page.
@@ -431,18 +426,29 @@ export function AgentsRoom() {
 
       {talk ? (
         <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 py-3">
-          <p
-            aria-live="polite"
-            className="min-h-5 truncate text-center text-[12.5px]/5 text-muted-foreground"
-          >
-            {phase === "listening"
-              ? interim || "Listening…"
-              : phase === "thinking"
-                ? "Thinking…"
-                : phase === "speaking"
-                  ? "Speaking…"
-                  : "Ready."}
-          </p>
+          <div className="text-center">
+            {/* Only the phase is announced; the live transcript is decoration. */}
+            <p
+              aria-live="polite"
+              className="min-h-5 text-[12.5px]/5 text-muted-foreground"
+            >
+              {phase === "listening"
+                ? "Listening…"
+                : phase === "thinking"
+                  ? "Thinking…"
+                  : phase === "speaking"
+                    ? "Speaking…"
+                    : ""}
+            </p>
+            {phase === "listening" && interim ? (
+              <p
+                aria-hidden="true"
+                className="truncate text-[12.5px]/5 text-muted-foreground italic"
+              >
+                {interim}
+              </p>
+            ) : null}
+          </div>
           <div className="flex items-center justify-center gap-2">
             {phase === "listening" ? (
               <Button
@@ -458,19 +464,6 @@ export function AgentsRoom() {
                   <IconArrowUp className="size-4" stroke={2} />
                 )}
                 {transcribing ? "Transcribing…" : "Send"}
-              </Button>
-            ) : phase === "idle" ? (
-              <Button
-                aria-label="Start listening"
-                className="h-11 gap-2 rounded-full px-5"
-                onClick={() => {
-                  setPhase("listening")
-                  startDictation()
-                }}
-                type="button"
-              >
-                <IconMicrophone className="size-4" stroke={2} />
-                Talk
               </Button>
             ) : (
               <Button
@@ -590,6 +583,7 @@ export function AgentsRoom() {
           <Button
             aria-label="Start a spoken conversation"
             className="mb-3 h-11 w-full gap-2 rounded-full"
+            disabled={busy}
             onClick={startConversation}
             type="button"
             variant="outline"
