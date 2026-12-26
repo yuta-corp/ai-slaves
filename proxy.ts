@@ -1,9 +1,10 @@
 import { getSessionCookie } from "better-auth/cookies"
 import { NextResponse, type NextRequest } from "next/server"
 
-// The landing page and the authentication pages are public. The API is left
-// to its own route handlers, which validate the session themselves.
-const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up"]
+// The landing page, the authentication pages and the terms of use are public.
+// The API is left to its own route handlers, which validate the session
+// themselves.
+const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up", "/terms"]
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl

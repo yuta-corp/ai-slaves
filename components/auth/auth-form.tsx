@@ -121,6 +121,13 @@ export function AuthForm({ mode }: AuthFormProps) {
               {isSignUp ? "Sign in" : "Create one"}
             </Link>
           </p>
+          <p className="text-center text-xs text-muted-foreground">
+            {isSignUp ? "By creating the account, you accept the " : "See our "}
+            <Link className="underline-offset-4 hover:underline" href="/terms">
+              terms of use
+            </Link>
+            .
+          </p>
         </CardFooter>
       </form>
     </Card>
