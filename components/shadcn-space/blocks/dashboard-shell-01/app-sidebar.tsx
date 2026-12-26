@@ -10,7 +10,6 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   NavMain,
   type NavItem,
@@ -26,8 +25,8 @@ import {
   Users,
 } from "lucide-react"
 
-// The navigation of the platform: the dashboard, the chat, the connectors
-// and the journal. The members belong to the administrators.
+// The navigation of the platform: the dashboard, the chat, the agents, the
+// connectors and the journal. The members belong to the administrators.
 const navigation = (isAdmin: boolean): NavItem[] => {
   const company: NavItem[] = isAdmin
     ? [
@@ -49,12 +48,21 @@ const navigation = (isAdmin: boolean): NavItem[] => {
 const AppSidebar = ({
   children,
   isAdmin = false,
+  conversations,
+  className,
+  withSiteHeader = true,
 }: {
   children: ReactNode
   isAdmin?: boolean
+  /** The conversation list, rendered under the nav on the chat. */
+  conversations?: ReactNode
+  /** Class for the shell, e.g. the chat's warm paper theme. */
+  className?: string
+  /** The standard top bar; the chat carries its own header instead. */
+  withSiteHeader?: boolean
 }) => {
   return (
-    <SidebarProvider>
+    <SidebarProvider className={className}>
       <Sidebar className="bg-background px-0 py-4">
         <div className="flex flex-col gap-6 bg-background">
           <SidebarHeader className="px-4 py-0">
@@ -74,19 +82,24 @@ const AppSidebar = ({
           </SidebarHeader>
 
           <SidebarContent className="gap-0 overflow-hidden px-0">
-            <ScrollArea className="h-[calc(100vh-120px)] border-b border-border">
-              <div className="px-4">
-                <NavMain items={navigation(isAdmin)} />
+            <div className="border-b border-border px-4 py-1">
+              <NavMain items={navigation(isAdmin)} />
+            </div>
+            {conversations && (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {conversations}
               </div>
-            </ScrollArea>
+            )}
           </SidebarContent>
         </div>
       </Sidebar>
 
       <div className="flex flex-1 flex-col">
-        <header className="sticky top-0 z-50 flex items-center border-b bg-background px-6 py-3">
-          <SiteHeader />
-        </header>
+        {withSiteHeader && (
+          <header className="sticky top-0 z-50 flex items-center border-b bg-background px-6 py-3">
+            <SiteHeader />
+          </header>
+        )}
         <main className="flex-1">{children}</main>
       </div>
     </SidebarProvider>
