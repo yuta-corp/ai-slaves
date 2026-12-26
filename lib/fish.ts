@@ -1,11 +1,10 @@
 import { isProgram, readableText } from "@/lib/openui-program"
 
-// Fish Audio gives the assistant a voice: it reads the answers aloud and turns
-// the dictation of the member into text. The key lives in the environment of
-// the server, the browser never sees it.
+// Fish Audio gives the assistant a voice: it reads the answers aloud. The
+// dictation of the member is transcribed by Groq (lib/groq.ts). The key lives
+// in the environment of the server, the browser never sees it.
 
 const TTS_URL = "https://api.fish.audio/v1/tts"
-const ASR_URL = "https://api.fish.audio/v1/asr"
 
 // The upstream detail can carry account information: the server logs it, the
 // browser only ever receives the message of the error. The status stays on the
@@ -71,29 +70,4 @@ export async function speak(
     audio: await response.arrayBuffer(),
     contentType: response.headers.get("content-type") ?? "audio/mpeg",
   }
-}
-
-/** The dictation of the member, as text. */
-export async function transcribe(
-  audio: Blob,
-  signal?: AbortSignal
-): Promise<string> {
-  const form = new FormData()
-  form.append("audio", audio, "speech.webm")
-
-  const response = await fetch(ASR_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey()}`,
-      model: process.env.FISH_AUDIO_ASR_MODEL || "transcribe-2-pro",
-    },
-    body: form,
-    signal,
-  })
-  if (!response.ok) {
-    throw failure(response, await response.text())
-  }
-
-  const payload = (await response.json()) as { text?: string }
-  return (payload.text ?? "").trim()
 }
