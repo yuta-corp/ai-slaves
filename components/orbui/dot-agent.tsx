@@ -9,7 +9,7 @@ export type DotAgentState =
   "idle" | "listening" | "thinking" | "searching" | "creating" | "speaking"
 
 /** Every state in order, with a label you can show beside it. */
-export const dotAgentStates: { state: DotAgentState; label: string }[] = [
+const dotAgentStates: { state: DotAgentState; label: string }[] = [
   { state: "idle", label: "Ready" },
   { state: "listening", label: "Listening" },
   { state: "thinking", label: "Thinking" },

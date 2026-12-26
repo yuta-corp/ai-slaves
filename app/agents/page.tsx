@@ -39,6 +39,7 @@ export default function AgentsPage() {
 
   const {
     error: dictationError,
+    interim,
     start,
     status: dictationStatus,
     stop,
@@ -102,6 +103,14 @@ export default function AgentsPage() {
           router.replace("/sign-in")
           return
         }
+        if (response.status === 403) {
+          patch(replyId, (m) => ({
+            ...m,
+            error: true,
+            text: "Your account is waiting. An administrator grants the access to the platform.",
+          }))
+          return
+        }
         throw new Error(`chat request failed (${response.status})`)
       }
       let failure: string | null = null
@@ -118,7 +127,13 @@ export default function AgentsPage() {
         throw new Error(failure)
       }
     } catch {
-      patch(replyId, (m) => ({ ...m, error: true }))
+      // The bubble must never stay empty: a failed, refused or stopped
+      // answer says so.
+      patch(replyId, (m) => ({
+        ...m,
+        error: true,
+        text: m.text || "The answer was interrupted.",
+      }))
     } finally {
       setBusy(false)
       if (abort.current === controller) {
@@ -188,6 +203,14 @@ export default function AgentsPage() {
             {dictationError}
           </p>
         )}
+        {recording && interim ? (
+          <p
+            aria-hidden="true"
+            className="truncate pb-1 text-center text-[12px]/4.5 text-muted-foreground italic"
+          >
+            {interim}
+          </p>
+        ) : null}
 
         <form
           className="flex shrink-0 items-end gap-2 border-t border-border/60 py-3"

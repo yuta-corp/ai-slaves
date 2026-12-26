@@ -91,7 +91,7 @@ const suggestions = [
   "Search the web for something fresh",
 ]
 
-/** What the agent is doing right now, shown in the header and the panel. */
+/** What the agent is doing right now, shown in the band and the panel. */
 export function chatStatus(thread: Thread | null): {
   status: AgentStatus
   label: string

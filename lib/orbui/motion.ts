@@ -1,8 +1,10 @@
 "use client"
 
-// Vendored from OrbUI (orbui.dev), trimmed to what DotAgent uses: the motion
-// tokens and the reduced-motion hook. The full library also ships overlay and
-// modal presets built on lib/stagger, which this app does not carry.
+// Vendored from OrbUI (orbui.dev). The motion spec is kept whole so the file
+// stays in sync with upstream, even though DotAgent only reads the spring
+// tokens and the tempo. The full library also ships overlay and modal
+// presets built on lib/stagger, which this app does not carry, so they are
+// not here.
 
 import { useReducedMotion } from "motion/react"
 import { useMemo, useSyncExternalStore } from "react"
@@ -134,9 +136,6 @@ export const motionSpec: MotionSpec = {
    */
   tempo: 0.7,
 }
-export type MenuFrom = `${"top" | "bottom"} ${"left" | "right" | "center"}`
-export type SpringRole = keyof MotionSpec["spring"]
-export type DurationRole = keyof MotionSpec["duration"]
 export type EaseRole = keyof MotionSpec["ease"]
 
 /* ── The hook every component uses ───────────────────────── */
