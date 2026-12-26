@@ -1,6 +1,7 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
+import AppSidebar from "@/components/shadcn-space/blocks/dashboard-shell-01/app-sidebar"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -28,62 +29,64 @@ export default async function JournalPage() {
   })
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-12">
-      <h1 className="text-2xl font-semibold tracking-tight">Journal</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        The actions of the agent, with the arguments and the decision. The
-        tokens and the contents of the emails are never written here.
-      </p>
-      <div className="mt-8">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>When</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Arguments</TableHead>
-              <TableHead>Decision</TableHead>
-              <TableHead>Result</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.length === 0 ? (
+    <AppSidebar isAdmin={session.user.role === "ADMIN"}>
+      <div className="mx-auto w-full max-w-4xl px-6 py-12">
+        <h1 className="text-2xl font-semibold tracking-tight">Journal</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          The actions of the agent, with the arguments and the decision. The
+          tokens and the contents of the emails are never written here.
+        </p>
+        <div className="mt-8">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell className="text-muted-foreground" colSpan={5}>
-                  Nothing yet. The journal fills itself with the first action.
-                </TableCell>
+                <TableHead>When</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Arguments</TableHead>
+                <TableHead>Decision</TableHead>
+                <TableHead>Result</TableHead>
               </TableRow>
-            ) : (
-              entries.map((entry) => (
-                <TableRow key={entry.id}>
-                  <TableCell className="text-muted-foreground">
-                    {entry.createdAt.toLocaleString("en-GB")}
-                  </TableCell>
-                  <TableCell className="font-mono text-[12px]">
-                    {entry.action}
-                  </TableCell>
-                  <TableCell className="max-w-56 truncate font-mono text-[12px] text-muted-foreground">
-                    {JSON.stringify(entry.arguments)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {entry.decision
-                      ? JSON.stringify(entry.decision)
-                      : entry.status}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        entry.status === "executed" ? "secondary" : "outline"
-                      }
-                    >
-                      {entry.status}
-                    </Badge>
+            </TableHeader>
+            <TableBody>
+              {entries.length === 0 ? (
+                <TableRow>
+                  <TableCell className="text-muted-foreground" colSpan={5}>
+                    Nothing yet. The journal fills itself with the first action.
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                entries.map((entry) => (
+                  <TableRow key={entry.id}>
+                    <TableCell className="text-muted-foreground">
+                      {entry.createdAt.toLocaleString("en-GB")}
+                    </TableCell>
+                    <TableCell className="font-mono text-[12px]">
+                      {entry.action}
+                    </TableCell>
+                    <TableCell className="max-w-56 truncate font-mono text-[12px] text-muted-foreground">
+                      {JSON.stringify(entry.arguments)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {entry.decision
+                        ? JSON.stringify(entry.decision)
+                        : entry.status}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          entry.status === "executed" ? "secondary" : "outline"
+                        }
+                      >
+                        {entry.status}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
-    </main>
+    </AppSidebar>
   )
 }
