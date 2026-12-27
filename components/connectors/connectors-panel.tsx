@@ -2,12 +2,12 @@
 
 import {
   IconBrandGoogle,
+  IconCheck,
   IconPlugConnected,
   IconPlugConnectedX,
 } from "@tabler/icons-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Check } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -42,7 +42,7 @@ const riskLabel: Record<string, string> = {
 const riskTone: Record<string, string> = {
   read: "bg-muted text-muted-foreground",
   write_safe: "bg-muted text-muted-foreground",
-  write_sensitive: "bg-[var(--warning-soft)] text-[var(--warning)]",
+  write_sensitive: "bg-warning-soft text-warning",
   destructive: "bg-destructive/10 text-destructive",
 }
 
@@ -76,7 +76,7 @@ export function ConnectorsPanel({
     <div className="flex flex-col gap-5">
       {message && (
         <Alert className="border-border bg-card">
-          <Check className="text-[var(--ring)]" strokeWidth={2} />
+          <IconCheck className="text-[var(--ring)]" stroke={2} />
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
@@ -104,7 +104,7 @@ export function ConnectorsPanel({
                   </Badge>
                 ) : connector.connected ? (
                   <Badge
-                    className="shrink-0 border-transparent bg-[var(--success-soft)] text-[var(--success)]"
+                    className="shrink-0 border-transparent bg-success-soft text-success"
                     variant="secondary"
                   >
                     <span className="size-1.5 rounded-full bg-current" />

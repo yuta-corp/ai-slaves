@@ -20,7 +20,6 @@ export default async function AdminUsersPage() {
     select: { id: true, name: true, email: true, role: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   })
-  const waiting = users.filter((user) => user.role === "PENDING").length
 
   return (
     <AppSidebar isAdmin>
@@ -30,7 +29,6 @@ export default async function AdminUsersPage() {
           title="Members"
         />
         <UserRoles
-          waiting={waiting}
           users={users.map((user) => ({
             id: user.id,
             name: user.name,

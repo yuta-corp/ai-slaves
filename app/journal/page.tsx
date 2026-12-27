@@ -70,7 +70,7 @@ export default async function JournalPage() {
                       <Badge
                         className={
                           entry.status === "executed"
-                            ? "shrink-0 border-transparent bg-[var(--success-soft)] text-[var(--success)]"
+                            ? "shrink-0 border-transparent bg-success-soft text-success"
                             : "shrink-0 text-muted-foreground"
                         }
                         variant={
@@ -140,7 +140,7 @@ export default async function JournalPage() {
                           <Badge
                             className={
                               entry.status === "executed"
-                                ? "border-transparent bg-[var(--success-soft)] text-[var(--success)]"
+                                ? "border-transparent bg-success-soft text-success"
                                 : "text-muted-foreground"
                             }
                             variant={

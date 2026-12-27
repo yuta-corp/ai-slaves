@@ -9,7 +9,6 @@ import { safeOpenUrl } from "@openuidev/react-ui"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import AppSidebar from "@/components/shadcn-space/blocks/dashboard-shell-01/app-sidebar"
-import { cn } from "@/lib/utils"
 import {
   ChatConversations,
   type ThreadUpdate,
@@ -618,7 +617,7 @@ export default function Chat03() {
 
   return (
     <AppSidebar
-      className={cn("agent-chat h-dvh min-h-0")}
+      className="agent-chat h-dvh min-h-0"
       conversations={
         <ChatConversations
           activeId={activeId}

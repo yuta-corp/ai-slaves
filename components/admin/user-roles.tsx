@@ -41,16 +41,11 @@ function initials(name: string, email: string) {
     .toUpperCase()
 }
 
-export function UserRoles({
-  users: initial,
-  waiting,
-}: {
-  users: AdminUser[]
-  waiting: number
-}) {
+export function UserRoles({ users: initial }: { users: AdminUser[] }) {
   const [users, setUsers] = useState(initial)
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const waiting = users.filter((user) => user.role === "PENDING").length
 
   const setRole = async (id: string, role: UserRole) => {
     setPending(id)
@@ -85,7 +80,7 @@ export function UserRoles({
           <>
             <span className="text-border">·</span>
             <Badge
-              className="h-5 border-transparent bg-[var(--warning-soft)] text-[var(--warning)]"
+              className="h-5 border-transparent bg-warning-soft text-warning"
               variant="secondary"
             >
               {waiting} waiting
@@ -122,7 +117,7 @@ export function UserRoles({
                     user.role === "ADMIN" &&
                       "border-transparent bg-foreground text-background",
                     user.role === "EMPLOYEE" &&
-                      "border-transparent bg-[var(--success-soft)] text-[var(--success)]",
+                      "border-transparent bg-success-soft text-success",
                     user.role === "PENDING" && "text-muted-foreground"
                   )}
                   variant={user.role === "PENDING" ? "outline" : "secondary"}
@@ -188,7 +183,7 @@ export function UserRoles({
                         user.role === "ADMIN" &&
                           "border-transparent bg-foreground text-background",
                         user.role === "EMPLOYEE" &&
-                          "border-transparent bg-[var(--success-soft)] text-[var(--success)]",
+                          "border-transparent bg-success-soft text-success",
                         user.role === "PENDING" && "text-muted-foreground"
                       )}
                       variant={

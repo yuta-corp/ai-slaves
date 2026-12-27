@@ -6,7 +6,7 @@ import Link from "next/link"
 
 function ToFill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-md bg-[var(--warning-soft)] px-1.5 py-0.5 text-[13px] font-medium text-[var(--warning)]">
+    <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[13px] font-medium text-warning">
       {children}
     </span>
   )

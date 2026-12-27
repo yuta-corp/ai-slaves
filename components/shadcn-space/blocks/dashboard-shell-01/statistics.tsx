@@ -46,7 +46,7 @@ function DeltaBadge({
       className={cn(
         "h-5 rounded-full px-2 font-mono text-[11px] font-medium tabular-nums",
         positive
-          ? "bg-[var(--success-soft)] text-[var(--success)]"
+          ? "bg-success-soft text-success"
           : "bg-destructive/10 text-destructive"
       )}
     >
@@ -66,8 +66,8 @@ function StatBadge({
     <Badge
       className={cn(
         "h-5 rounded-full px-2 text-[11px] font-medium",
-        tone === "positive" && "bg-[var(--success-soft)] text-[var(--success)]",
-        tone === "warning" && "bg-[var(--warning-soft)] text-[var(--warning)]",
+        tone === "positive" && "bg-success-soft text-success",
+        tone === "warning" && "bg-warning-soft text-warning",
         tone === "neutral" && "bg-muted text-muted-foreground"
       )}
     >
