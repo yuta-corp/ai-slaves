@@ -6,7 +6,7 @@ import Link from "next/link"
 
 function ToFill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded bg-amber-100 px-1 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300">
+    <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[13px] font-medium text-warning">
       {children}
     </span>
   )
@@ -23,8 +23,10 @@ function Section({
 }) {
   return (
     <section className="scroll-mt-24" id={id}>
-      <h2 className="text-[17px]/7 font-semibold tracking-tight">{title}</h2>
-      <div className="mt-2 space-y-3 text-[14.5px]/6.5 text-muted-foreground">
+      <h2 className="font-display text-[19px]/7 font-semibold tracking-[-0.02em]">
+        {title}
+      </h2>
+      <div className="mt-3 flex flex-col gap-3 text-[14.5px]/6.5 text-muted-foreground">
         {children}
       </div>
     </section>
@@ -39,25 +41,31 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto w-full max-w-3xl px-6 py-12">
+    <main className="min-h-svh bg-background text-foreground" lang="fr">
+      <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 lg:py-14">
         <Link
-          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="inline-flex items-center gap-2 rounded-lg text-[13px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
           href="/"
         >
-          ← AI Slaves
+          <span aria-hidden>←</span> AI Slaves
         </Link>
 
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight">
-          Conditions générales d&apos;utilisation
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Plateforme <strong className="text-foreground">AI Slaves</strong> —
-          l&apos;espace de travail IA de Yuta Corporation. Dernière mise à jour
-          : <ToFill>[date]</ToFill>.
-        </p>
+        <header className="mt-8 border-b border-border pb-8">
+          <p className="text-[11px]/4 font-semibold tracking-[0.09em] text-muted-foreground uppercase">
+            Yuta Corporation
+          </p>
+          <h1 className="mt-2 font-display text-[32px]/[38px] font-semibold tracking-[-0.035em] text-balance sm:text-[38px]/[44px]">
+            Conditions générales d&apos;utilisation
+          </h1>
+          <p className="mt-3 text-[13.5px]/5.5 text-muted-foreground">
+            Plateforme{" "}
+            <strong className="font-medium text-foreground">AI Slaves</strong> —
+            l&apos;espace de travail IA de Yuta Corporation. Dernière mise à
+            jour : <ToFill>[date]</ToFill>.
+          </p>
+        </header>
 
-        <div className="mt-10 space-y-10">
+        <div className="mt-10 flex flex-col gap-10">
           <Section id="objet" title="1. Objet">
             <p>
               Les présentes conditions générales d&apos;utilisation (les «
@@ -76,7 +84,7 @@ export default function TermsPage() {
 
           <Section id="editeur" title="2. Éditeur">
             <p>La plateforme AI Slaves est éditée par Yuta Corporation.</p>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="flex list-disc flex-col gap-1 pl-5">
               <li>
                 Siège social : <ToFill>[adresse du siège]</ToFill>
               </li>
@@ -135,7 +143,7 @@ export default function TermsPage() {
 
           <Section id="usages" title="5. Usages interdits">
             <p>Le membre s&apos;engage à ne pas :</p>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="flex list-disc flex-col gap-1 pl-5">
               <li>
                 utiliser la plateforme pour un contenu ou une activité illicite,
                 frauduleuse ou portant atteinte aux droits de tiers ;
@@ -265,7 +273,7 @@ export default function TermsPage() {
           </Section>
         </div>
 
-        <p className="mt-12 text-xs text-muted-foreground">
+        <p className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">
           <ToFill>
             [Document à valider par un conseil juridique avant mise en
             production]

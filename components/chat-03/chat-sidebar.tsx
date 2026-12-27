@@ -85,13 +85,13 @@ export function ChatConversations({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-2 px-3 pb-2">
-        <Button className="h-8.5 rounded-lg text-[13px]" onClick={onNew}>
+      <div className="flex flex-col gap-2 pb-2">
+        <Button className="h-9 rounded-lg text-[13px]" onClick={onNew}>
           <IconPlus className="size-3.5" stroke={2.2} />
           New chat
         </Button>
         <button
-          className="flex h-8 items-center gap-1.75 rounded-lg border border-border pr-1.5 pl-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/60 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 focus-visible:outline-none"
+          className="flex h-9 items-center gap-2 rounded-lg border border-border bg-transparent pr-1.5 pl-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
           onClick={onSearch}
           type="button"
         >
@@ -104,7 +104,7 @@ export function ChatConversations({
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
-        <div className="flex flex-col gap-0 px-3 pb-2">
+        <div className="flex flex-col gap-0 pb-2">
           {groups.map(({ key, label }) => {
             const list = threads.filter((t) =>
               key === "archived" ? t.archived : !t.archived && t.group === key
@@ -114,7 +114,7 @@ export function ChatConversations({
             }
             return (
               <SidebarGroup className="p-0 pb-2" key={key}>
-                <SidebarGroupLabel className="h-5 px-2 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground/80 uppercase">
+                <SidebarGroupLabel className="h-6 px-2 text-[10.5px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">
                   {label}
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -142,18 +142,21 @@ export function ChatConversations({
                         ) : (
                           <>
                             <SidebarMenuButton
-                              className="h-7 px-2 text-[13px] data-active:bg-muted"
+                              className="h-8 gap-2.5 rounded-lg py-0 pr-9 pl-2.5 text-[13px] text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground"
                               isActive={t.id === activeId}
                               onClick={() => onSelect(t.id)}
                             >
-                              <span className="flex items-center gap-1.5">
+                              <span className="flex min-w-0 items-center gap-1.5">
                                 {t.pinned && (
-                                  <IconPin className="size-3" stroke={1.8} />
+                                  <IconPin
+                                    className="size-3 shrink-0"
+                                    stroke={1.8}
+                                  />
                                 )}
-                                {t.title}
+                                <span className="truncate">{t.title}</span>
                               </span>
                             </SidebarMenuButton>
-                            <SidebarMenuBadge className="top-1! right-1.5 font-mono text-[11px] font-normal text-muted-foreground/80 group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-aria-expanded/menu-item:opacity-0">
+                            <SidebarMenuBadge className="top-1.5! right-1.5 font-mono text-[10.5px] font-normal text-muted-foreground/70 group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-aria-expanded/menu-item:opacity-0">
                               {t.updated}
                             </SidebarMenuBadge>
                             {t.owned !== false && (

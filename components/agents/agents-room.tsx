@@ -330,31 +330,33 @@ export function AgentsRoom() {
             : ""
 
   return (
-    <div className="flex h-full min-h-0 flex-col items-center px-4">
-      <div className="h-[min(46dvh,440px)] w-full shrink-0">
-        <ParticleAgent className="h-full w-full" state={agentState} />
+    <div className="flex min-h-[calc(100svh-3.5rem)] w-full flex-1 flex-col items-center px-4 pb-8">
+      <div className="flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center justify-center gap-1">
+        <div className="relative h-[min(44dvh,420px)] min-h-[240px] w-full shrink-0">
+          <ParticleAgent className="h-full w-full" state={agentState} />
+        </div>
+
+        <div className="flex min-h-[84px] w-full max-w-xl items-center justify-center px-2">
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={notice ? "notice" : phase}
+              initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+              transition={{ duration: 0.4, ease: EASE }}
+              className={cn(
+                "max-h-40 overflow-y-auto text-center text-[15.5px]/6.5 text-pretty wrap-break-word",
+                notice ? "text-destructive" : "text-muted-foreground",
+                phase === "listening" && !interim && "italic"
+              )}
+            >
+              {caption}
+            </motion.p>
+          </AnimatePresence>
+        </div>
       </div>
 
-      <div className="flex min-h-0 w-full max-w-xl flex-1 items-center justify-center px-2">
-        <AnimatePresence mode="wait">
-          <motion.p
-            key={notice ? "notice" : phase}
-            initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
-            transition={{ duration: 0.4, ease: EASE }}
-            className={cn(
-              "max-h-32 overflow-y-auto text-center text-[15px]/6 wrap-break-word",
-              notice ? "text-destructive" : "text-muted-foreground",
-              phase === "listening" && !interim && "italic"
-            )}
-          >
-            {caption}
-          </motion.p>
-        </AnimatePresence>
-      </div>
-
-      <div className="flex shrink-0 flex-col items-center gap-3 pb-8">
+      <div className="flex shrink-0 flex-col items-center gap-3 pt-2">
         <div className="flex items-center gap-3">
           <AnimatePresence>{listening && <Bars />}</AnimatePresence>
           <motion.button
@@ -370,7 +372,7 @@ export function AgentsRoom() {
             }
             whileTap={{ scale: 0.94 }}
             className={cn(
-              "relative grid size-[72px] place-items-center rounded-full text-white shadow-lg transition-colors",
+              "relative grid size-[72px] place-items-center rounded-full text-background shadow-[0_14px_28px_-12px_rgb(20_23_27/0.55)] ring-1 ring-foreground/10 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               action === "stop" ? "bg-muted-foreground" : "bg-foreground",
               "disabled:opacity-40"
             )}
@@ -411,7 +413,7 @@ export function AgentsRoom() {
         </div>
         <p
           aria-live="polite"
-          className="text-[12.5px]/4 font-medium tracking-wide text-muted-foreground uppercase"
+          className="min-h-4 text-[11px]/4 font-semibold tracking-[0.12em] text-muted-foreground uppercase"
         >
           {!talk
             ? "Tap to talk"
