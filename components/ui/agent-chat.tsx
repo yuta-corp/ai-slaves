@@ -35,7 +35,7 @@ export function AgentChatHeader({
     <header
       data-slot="agent-chat-header"
       className={cn(
-        "relative z-10 flex shrink-0 items-center gap-3 border-b border-chat-line/80 bg-chat-canvas/85 px-3 py-2 backdrop-blur-md sm:px-5",
+        "relative z-10 flex h-14 shrink-0 items-center gap-3 border-b border-chat-line/80 bg-chat-canvas/85 px-3 backdrop-blur-md sm:px-4",
         className
       )}
     >
