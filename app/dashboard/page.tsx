@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import { Bot, MessageSquare, Users } from "lucide-react"
 
 import { auth } from "@/lib/auth"
@@ -122,8 +123,12 @@ export default async function DashboardPage() {
 
   return (
     <AppSidebar isAdmin={session.user.role === "ADMIN"}>
-      <div className="mx-auto grid max-w-7xl grid-cols-12 gap-6 p-6">
-        <div className="col-span-12">
+      <PageContainer>
+        <PageHeader
+          description="The questions you asked the agents this week, and the latest threads."
+          title="Dashboard"
+        />
+        <div>
           <StatisticsBlock
             mainDashboard={{
               title: "Your activity",
@@ -148,14 +153,15 @@ export default async function DashboardPage() {
                 title: "Agents",
                 value: String(agents),
                 percentage: "of the company",
+                tone: "neutral",
                 icon: Bot,
               },
               {
                 title: "Members",
                 value: String(members),
                 percentage: `${pending} waiting`,
+                tone: pending === 0 ? "positive" : "warning",
                 icon: Users,
-                isPositive: pending === 0,
                 action:
                   session.user.role === "ADMIN"
                     ? { label: "Manage the roles", href: "/admin/users" }
@@ -164,50 +170,52 @@ export default async function DashboardPage() {
             ]}
           />
         </div>
-        <div className="col-span-12 xl:col-span-8">
-          <QuestionsChart data={questionsPerDay(messages, now)} />
-        </div>
-        <div className="col-span-12 xl:col-span-4">
-          <Card className="h-full w-full gap-6 py-6">
-            <CardHeader className="px-6">
-              <CardTitle className="text-lg font-medium">Recent</CardTitle>
-              <CardDescription>Your latest conversations</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 px-6">
-              {recent.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No conversation yet. Ask the agents something.
-                </p>
-              ) : (
-                recent.map((conversation) => (
-                  <Link
-                    className="flex items-start gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-muted/60"
-                    href={`/chat?conversation=${conversation.id}`}
-                    key={conversation.id}
-                  >
-                    <span className="rounded-lg bg-muted p-2 text-muted-foreground">
-                      <MessageSquare className="size-4" />
-                    </span>
-                    <span className="flex min-w-0 flex-col gap-1">
-                      <span className="truncate text-sm font-medium">
-                        {conversation.title}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <div className="xl:col-span-8">
+            <QuestionsChart data={questionsPerDay(messages, now)} />
+          </div>
+          <div className="xl:col-span-4">
+            <Card className="h-full w-full">
+              <CardHeader>
+                <CardTitle>Recent</CardTitle>
+                <CardDescription>Your latest conversations</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col">
+                {recent.length === 0 ? (
+                  <p className="text-[13px]/5 text-muted-foreground">
+                    No conversation yet. Ask the agents something.
+                  </p>
+                ) : (
+                  recent.map((conversation) => (
+                    <Link
+                      className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+                      href={`/chat?conversation=${conversation.id}`}
+                      key={conversation.id}
+                    >
+                      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                        <MessageSquare className="size-3.5" strokeWidth={1.8} />
                       </span>
-                      <span className="text-xs text-muted-foreground">
-                        {conversation._count.messages} messages ·{" "}
-                        {conversation.updatedAt.toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "numeric",
-                        })}
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate text-[13px]/5 font-medium text-foreground">
+                          {conversation.title}
+                        </span>
+                        <span className="truncate text-[11.5px]/4 text-muted-foreground">
+                          {conversation._count.messages} messages ·{" "}
+                          {conversation.updatedAt.toLocaleDateString("en-GB", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                          })}
+                        </span>
                       </span>
-                    </span>
-                  </Link>
-                ))
-              )}
-            </CardContent>
-          </Card>
+                    </Link>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
-      </div>
+      </PageContainer>
     </AppSidebar>
   )
 }

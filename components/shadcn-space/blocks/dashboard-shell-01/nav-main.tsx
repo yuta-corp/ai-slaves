@@ -3,8 +3,10 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { LucideIcon } from "lucide-react"
+
 import {
   SidebarGroup,
+  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
@@ -18,44 +20,81 @@ export type NavItem =
   // A page of the navigation.
   | { title: string; icon?: LucideIcon; href: string }
 
+type NavPage = Extract<NavItem, { href: string }>
+
+// The items arrive as a flat list, sections included; group them so every
+// section is one list of rows.
+function sections(items: NavItem[]) {
+  const groups: { label?: string; pages: NavPage[] }[] = []
+  for (const item of items) {
+    if ("isSection" in item) {
+      groups.push({ label: item.label, pages: [] })
+    } else {
+      if (groups.length === 0) {
+        groups.push({ pages: [] })
+      }
+      groups[groups.length - 1].pages.push(item)
+    }
+  }
+  return groups.filter((group) => group.pages.length > 0)
+}
+
 export function NavMain({ items }: { items: NavItem[] }) {
   const pathname = usePathname()
 
   return (
     <>
-      {items.map((item) => {
-        if ("label" in item) {
-          return (
-            <SidebarGroup key={item.label} className="p-0 pt-5 first:pt-0">
-              <SidebarGroupLabel className="p-0 text-xs font-medium text-sidebar-foreground uppercase">
-                {item.label}
-              </SidebarGroupLabel>
-            </SidebarGroup>
-          )
-        }
-        const isActive = pathname === item.href
-        return (
-          <SidebarGroup key={item.title} className="p-0">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={item.title}
-                  className={cn(
-                    "h-9 rounded-lg px-3 py-2 text-sm",
-                    isActive &&
-                      "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
-                  )}
-                >
-                  {item.icon && <item.icon />}
-                  <Link href={item.href} className="w-full">
-                    {item.title}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+      {sections(items).map((group, index) => (
+        <SidebarGroup
+          className={cn("p-0", index > 0 && "pt-4")}
+          key={group.label ?? index}
+        >
+          {group.label && (
+            <SidebarGroupLabel className="h-6 px-3 text-[10.5px] font-semibold tracking-[0.09em] text-muted-foreground/75 uppercase">
+              {group.label}
+            </SidebarGroupLabel>
+          )}
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {group.pages.map((item) => {
+                const isActive =
+                  pathname === item.href ||
+                  (item.href === "/admin/users" &&
+                    pathname.startsWith("/admin/users"))
+                const Icon = item.icon
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      className={cn(
+                        "h-9 gap-2.5 rounded-lg px-3 text-[13.5px] transition-colors",
+                        isActive
+                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent"
+                          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+                      )}
+                      isActive={isActive}
+                      render={<Link href={item.href} />}
+                      tooltip={item.title}
+                    >
+                      {Icon && (
+                        <Icon
+                          className={cn(
+                            "size-4 shrink-0",
+                            isActive
+                              ? "text-[color:var(--sidebar-ring)]"
+                              : "text-muted-foreground/80"
+                          )}
+                          strokeWidth={1.8}
+                        />
+                      )}
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
             </SidebarMenu>
-          </SidebarGroup>
-        )
-      })}
+          </SidebarGroupContent>
+        </SidebarGroup>
+      ))}
     </>
   )
 }
