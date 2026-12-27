@@ -1,6 +1,7 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import AppSidebar from "@/components/shadcn-space/blocks/dashboard-shell-01/app-sidebar"
 import { UserRoles } from "@/components/admin/user-roles"
 import { auth } from "@/lib/auth"
@@ -19,17 +20,17 @@ export default async function AdminUsersPage() {
     select: { id: true, name: true, email: true, role: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   })
+  const waiting = users.filter((user) => user.role === "PENDING").length
 
   return (
     <AppSidebar isAdmin>
-      <div className="mx-auto w-full max-w-3xl px-6 py-12">
-        <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The sign-up is open to everybody, but only the employees and the
-          administrators reach the platform. Grant the role to a member to let
-          them in.
-        </p>
+      <PageContainer>
+        <PageHeader
+          description="The sign-up is open to everybody, but only the employees and the administrators reach the platform. Grant the role to a member to let them in."
+          title="Members"
+        />
         <UserRoles
+          waiting={waiting}
           users={users.map((user) => ({
             id: user.id,
             name: user.name,
@@ -38,7 +39,7 @@ export default async function AdminUsersPage() {
             createdAt: user.createdAt.toISOString(),
           }))}
         />
-      </div>
+      </PageContainer>
     </AppSidebar>
   )
 }

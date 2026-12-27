@@ -24,7 +24,6 @@ import {
 } from "@/components/chat-03/conversation"
 import { AgentChatHeader } from "@/components/ui/agent-chat"
 import { AgentState } from "@/components/ui/agent-state"
-import { chatFonts } from "@/app/chat/fonts"
 import { UserMenu } from "@/components/auth/user-menu"
 import {
   chatHeaders,
@@ -619,7 +618,7 @@ export default function Chat03() {
 
   return (
     <AppSidebar
-      className={cn("agent-chat h-dvh min-h-0", chatFonts)}
+      className={cn("agent-chat h-dvh min-h-0")}
       conversations={
         <ChatConversations
           activeId={activeId}

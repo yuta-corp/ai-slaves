@@ -1,13 +1,12 @@
 "use client"
 
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import Link from "next/link"
+
 import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar"
 import {
@@ -16,6 +15,7 @@ import {
 } from "@/components/shadcn-space/blocks/dashboard-shell-01/nav-main"
 import { SiteHeader } from "@/components/shadcn-space/blocks/dashboard-shell-01/site-header"
 import { YutaLogo } from "@/components/brand/yuta-logo"
+import { cn } from "@/lib/utils"
 import {
   Bot,
   LayoutDashboard,
@@ -62,31 +62,33 @@ const AppSidebar = ({
   withSiteHeader?: boolean
 }) => {
   return (
-    <SidebarProvider className={className}>
-      <Sidebar className="bg-background px-0 py-4">
-        <div className="flex flex-col gap-6 bg-background">
-          <SidebarHeader className="px-4 py-0">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <Link
-                  className="flex h-full w-full items-center gap-2.5"
-                  href="/dashboard"
-                >
-                  <YutaLogo className="size-7 rounded-[8px]" />
-                  <span className="text-[15px] font-medium tracking-tight">
-                    AI Slaves
-                  </span>
-                </Link>
-              </SidebarMenuItem>
-            </SidebarMenu>
+    <SidebarProvider
+      className={cn("bg-background", className)}
+      style={{ "--sidebar-width": "260px" } as CSSProperties}
+    >
+      <Sidebar className="border-r border-sidebar-border bg-sidebar">
+        <div className="flex h-full min-h-0 flex-col bg-sidebar">
+          <SidebarHeader className="px-5 pt-5 pb-4">
+            <Link
+              className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+              href="/dashboard"
+            >
+              <YutaLogo className="size-8 rounded-[10px] shadow-[0_1px_2px_rgb(20_23_27/0.12)]" />
+              <span className="flex flex-col">
+                <span className="font-display text-[16px]/5 font-semibold tracking-[-0.03em] text-foreground">
+                  AI Slaves
+                </span>
+                <span className="text-[11px]/4 text-muted-foreground">
+                  Yuta Corporation
+                </span>
+              </span>
+            </Link>
           </SidebarHeader>
 
-          <SidebarContent className="gap-0 overflow-hidden px-0">
-            <div className="border-b border-border px-4 py-1">
-              <NavMain items={navigation(isAdmin)} />
-            </div>
+          <SidebarContent className="gap-0 overflow-hidden px-3 pb-3">
+            <NavMain items={navigation(isAdmin)} />
             {conversations && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-sidebar-border pt-3">
                 {conversations}
               </div>
             )}
@@ -94,13 +96,13 @@ const AppSidebar = ({
         </div>
       </Sidebar>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {withSiteHeader && (
-          <header className="sticky top-0 z-50 flex items-center border-b bg-background px-6 py-3">
+          <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center border-b border-border bg-background/85 px-4 backdrop-blur-md lg:px-6">
             <SiteHeader />
           </header>
         )}
-        <main className="flex-1">{children}</main>
+        <main className="flex min-h-0 flex-1 flex-col">{children}</main>
       </div>
     </SidebarProvider>
   )
