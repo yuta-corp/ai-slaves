@@ -4,9 +4,9 @@
 // the model, the search toggle and the action (mic, then arrow) below. Adapted
 // from the design by Aakash Mehra: the attachments and the research toggle are
 // dropped (the chat has no backend for either), the microphone is the real
-// dictation, the model list is the real NIM catalogue, and the brushwork is
-// warmed to sit on the chat's paper. The text is controlled by the chat, which
-// also owns the draft, the edit flow and the send.
+// dictation, the model list is the real NIM catalogue and the pill sits on the
+// chat's plain paper. The text is controlled by the chat, which also owns the
+// draft, the edit flow and the send.
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import {
@@ -155,7 +155,6 @@ export function AIComposer({
         className={cn("relative flex w-full justify-center", className)}
         onKeyDown={onKeyDown}
       >
-        <Brushwork />
         {menu && (
           <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
         )}
@@ -188,13 +187,15 @@ export function AIComposer({
               onMouseEnter={() => setHover(true)}
               onMouseLeave={() => setHover(false)}
               onClick={() => inputRef.current?.focus()}
-              className="relative cursor-text rounded-[26px] bg-chat-paper"
+              className="relative cursor-text bg-chat-paper"
               style={{
                 padding: big ? 12 : 8,
+                borderRadius: big ? 26 : 28,
                 boxShadow: big
-                  ? "var(--chat-shadow), 0 0 0 1px rgb(0 0 0 / 0.05)"
-                  : "0 0 0 1px rgb(0 0 0 / 0.05), 0 12px 28px -12px rgb(0 0 0 / 0.16)",
-                transition: "box-shadow .5s ease",
+                  ? "var(--chat-pill-shadow-open)"
+                  : "var(--chat-pill-shadow)",
+                transition:
+                  "box-shadow .45s ease, border-radius .35s cubic-bezier(.22,1,.36,1)",
               }}
             >
               {/* Same elements in both shapes; only the grid changes, so the
@@ -324,7 +325,7 @@ export function AIComposer({
                           damping: 34,
                         }}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute bottom-full left-0 z-30 mb-3 w-[272px] origin-bottom-left rounded-[20px] bg-chat-paper p-1.5 shadow-[var(--chat-shadow)]"
+                        className="absolute bottom-full left-0 z-30 mb-3 w-[272px] origin-bottom-left rounded-[20px] bg-chat-paper p-1.5 shadow-[var(--chat-shadow)] ring-1 ring-chat-line"
                       >
                         {models.map((m, i) => (
                           <motion.li
@@ -398,7 +399,7 @@ export function AIComposer({
                       "flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chat-ink",
                       search
                         ? "bg-chat-ink text-chat-paper"
-                        : "text-chat-ink shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)] hover:bg-chat-beige"
+                        : "text-chat-ink ring-1 ring-chat-line hover:bg-chat-beige"
                     )}
                   >
                     <Globe className="size-4" strokeWidth={2} />
@@ -508,197 +509,6 @@ export function AIComposer({
         </form>
       </div>
     </MotionConfig>
-  )
-}
-
-/* Warm brush strokes: the demo's pink/blue/violet swept into the chat's clay,
-   olive, gold and peach, so the pill sits on paint that belongs to the paper. */
-const STROKES = [
-  {
-    d: "M10 90 C 110 20, 240 140, 390 60",
-    c: "#e0a181",
-    sw: 70,
-    blur: 44,
-    op: 0.5,
-    x: "-12%",
-    y: "6%",
-    w: "72vw",
-    r: -12,
-    dx: 40,
-    dy: 20,
-    dr: 6,
-    t: 24,
-  },
-  {
-    d: "M10 50 C 140 120, 250 0, 390 80",
-    c: "#cdd6b4",
-    sw: 80,
-    blur: 48,
-    op: 0.42,
-    x: "40%",
-    y: "-4%",
-    w: "70vw",
-    r: 18,
-    dx: -50,
-    dy: 30,
-    dr: -8,
-    t: 28,
-  },
-  {
-    d: "M10 80 C 120 0, 280 130, 390 40",
-    c: "#e9cf8a",
-    sw: 60,
-    blur: 46,
-    op: 0.36,
-    x: "-6%",
-    y: "58%",
-    w: "64vw",
-    r: 10,
-    dx: 60,
-    dy: -24,
-    dr: 7,
-    t: 30,
-  },
-  {
-    d: "M10 40 C 150 130, 250 10, 390 100",
-    c: "#e7b79c",
-    sw: 70,
-    blur: 42,
-    op: 0.44,
-    x: "48%",
-    y: "62%",
-    w: "62vw",
-    r: -16,
-    dx: -40,
-    dy: -30,
-    dr: -6,
-    t: 26,
-  },
-  {
-    d: "M10 70 C 130 10, 260 120, 390 50",
-    c: "#d8c39a",
-    sw: 50,
-    blur: 40,
-    op: 0.4,
-    x: "18%",
-    y: "34%",
-    w: "56vw",
-    r: -4,
-    dx: 30,
-    dy: 26,
-    dr: 5,
-    t: 34,
-  },
-  {
-    d: "M10 60 C 120 110, 270 10, 390 70",
-    c: "#d97757",
-    sw: 14,
-    blur: 9,
-    op: 0.3,
-    x: "6%",
-    y: "22%",
-    w: "50vw",
-    r: -20,
-    dx: 50,
-    dy: 14,
-    dr: 8,
-    t: 22,
-  },
-  {
-    d: "M10 70 C 140 0, 260 130, 390 40",
-    c: "#8fa17f",
-    sw: 12,
-    blur: 8,
-    op: 0.3,
-    x: "52%",
-    y: "18%",
-    w: "44vw",
-    r: 22,
-    dx: -36,
-    dy: 24,
-    dr: -7,
-    t: 25,
-  },
-  {
-    d: "M10 50 C 130 120, 250 0, 390 90",
-    c: "#c98a63",
-    sw: 10,
-    blur: 7,
-    op: 0.28,
-    x: "30%",
-    y: "74%",
-    w: "46vw",
-    r: -8,
-    dx: 40,
-    dy: -18,
-    dr: 6,
-    t: 27,
-  },
-  {
-    d: "M10 80 C 150 20, 240 120, 390 30",
-    c: "#e0b07f",
-    sw: 9,
-    blur: 7,
-    op: 0.28,
-    x: "62%",
-    y: "48%",
-    w: "36vw",
-    r: 14,
-    dx: -30,
-    dy: -20,
-    dr: -5,
-    t: 23,
-  },
-]
-
-const GRAIN =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")"
-
-function Brushwork() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-    >
-      {STROKES.map((s, i) => (
-        // each stroke is its own blurred layer, so drifting it is a cheap transform
-        <motion.div
-          key={i}
-          className="absolute will-change-transform"
-          style={{
-            left: s.x,
-            top: s.y,
-            width: s.w,
-            opacity: s.op,
-            filter: `blur(${s.blur}px)`,
-          }}
-          initial={{ rotate: s.r }}
-          animate={{
-            x: [0, s.dx, 0],
-            y: [0, s.dy, 0],
-            rotate: [s.r, s.r + s.dr, s.r],
-          }}
-          transition={{ duration: s.t, repeat: Infinity, ease: "easeInOut" }}
-        >
-          <svg
-            viewBox="0 0 400 140"
-            className="block h-auto w-full overflow-visible"
-          >
-            <path
-              d={s.d}
-              fill="none"
-              stroke={s.c}
-              strokeWidth={s.sw}
-              strokeLinecap="round"
-            />
-          </svg>
-        </motion.div>
-      ))}
-      <div
-        className="absolute inset-0 opacity-[0.18] mix-blend-soft-light"
-        style={{ backgroundImage: GRAIN }}
-      />
-    </div>
   )
 }
 

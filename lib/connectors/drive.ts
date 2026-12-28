@@ -93,7 +93,7 @@ export const driveActions: ActionDefinition[] = [
 export const driveConnector: ConnectorDefinition = {
   id: "drive",
   name: "Google Drive",
-  description: "Création, liste et lecture des Google Docs du connecteur.",
+  description: "Create, list and read the connector's Google Docs.",
   auth: {
     kind: "oauth",
     provider: "google",

@@ -127,7 +127,7 @@ export function ConnectorsPanel({
                   >
                     <Badge
                       className={cn(
-                        "mt-0.5 shrink-0 border-transparent font-medium",
+                        "mt-0.5 min-w-[120px] shrink-0 border-transparent font-medium",
                         riskTone[action.risk] ??
                           "bg-muted text-muted-foreground"
                       )}

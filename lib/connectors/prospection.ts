@@ -68,8 +68,7 @@ export const prospectionActions: ActionDefinition[] = [
 export const prospectionConnector: ConnectorDefinition = {
   id: "prospection",
   name: "Prospection",
-  description:
-    "Trouve, note et prépare des messages pour les prospects de l'entreprise.",
+  description: "Find, score and prepare messages for the company's prospects.",
   auth: { kind: "api_key", env: ["PROSPECTION_API_URL"] },
   status: "planned",
   actions: prospectionActions,

@@ -319,7 +319,7 @@ export function AgentsRoom() {
     ? notice
     : !talk
       ? supported
-        ? "Tap to talk — your agent listens and answers aloud."
+        ? "Your agent listens and answers aloud."
         : "This browser cannot use the microphone here."
       : phase === "listening"
         ? interim || "Listening…"
@@ -330,13 +330,21 @@ export function AgentsRoom() {
             : ""
 
   return (
-    <div className="flex min-h-[calc(100svh-3.5rem)] w-full flex-1 flex-col items-center px-4 pb-8">
-      <div className="flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center justify-center gap-1">
-        <div className="relative h-[min(44dvh,420px)] min-h-[240px] w-full shrink-0">
-          <ParticleAgent className="h-full w-full" state={agentState} />
-        </div>
+    // The stage fills the content area edge to edge: the figure is the room,
+    // and the caption and the single button float over its base on a paper fade.
+    <div className="relative flex h-[calc(100svh-3.5rem)] min-h-[480px] w-full flex-1 flex-col overflow-hidden bg-background">
+      <ParticleAgent
+        className="absolute inset-0 h-full w-full"
+        state={agentState}
+      />
 
-        <div className="flex min-h-[84px] w-full max-w-xl items-center justify-center px-2">
+      <div className="pointer-events-none relative z-10 mt-auto flex w-full flex-col items-center px-4 pb-6 sm:pb-8">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 -top-32 bottom-0 -z-10 bg-gradient-to-t from-background via-background/80 to-transparent"
+        />
+
+        <div className="pointer-events-auto flex max-h-28 min-h-16 w-full max-w-xl shrink-0 items-center justify-center px-2 pb-3">
           <AnimatePresence mode="wait">
             <motion.p
               key={notice ? "notice" : phase}
@@ -345,7 +353,7 @@ export function AgentsRoom() {
               exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
               transition={{ duration: 0.4, ease: EASE }}
               className={cn(
-                "max-h-40 overflow-y-auto text-center text-[15.5px]/6.5 text-pretty wrap-break-word",
+                "max-h-28 overflow-y-auto text-center text-[15.5px]/6.5 text-pretty wrap-break-word",
                 notice ? "text-destructive" : "text-muted-foreground",
                 phase === "listening" && !interim && "italic"
               )}
@@ -354,82 +362,82 @@ export function AgentsRoom() {
             </motion.p>
           </AnimatePresence>
         </div>
-      </div>
 
-      <div className="flex shrink-0 flex-col items-center gap-3 pt-2">
-        <div className="flex items-center gap-3">
-          <AnimatePresence>{listening && <Bars />}</AnimatePresence>
-          <motion.button
-            type="button"
-            onClick={onButton}
-            disabled={transcribing || (!supported && action === "start")}
-            aria-label={
-              action === "start"
-                ? "Start the conversation"
-                : action === "send"
-                  ? "Send and stop listening"
-                  : "Stop the answer"
-            }
-            whileTap={{ scale: 0.94 }}
-            className={cn(
-              "relative grid size-[72px] place-items-center rounded-full text-background shadow-[0_14px_28px_-12px_rgb(20_23_27/0.55)] ring-1 ring-foreground/10 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              action === "stop" ? "bg-muted-foreground" : "bg-foreground",
-              "disabled:opacity-40"
-            )}
+        <div className="pointer-events-auto flex shrink-0 flex-col items-center gap-3">
+          <div className="flex items-center gap-3">
+            <AnimatePresence>{listening && <Bars />}</AnimatePresence>
+            <motion.button
+              type="button"
+              onClick={onButton}
+              disabled={transcribing || (!supported && action === "start")}
+              aria-label={
+                action === "start"
+                  ? "Start the conversation"
+                  : action === "send"
+                    ? "Send and stop listening"
+                    : "Stop the answer"
+              }
+              whileTap={{ scale: 0.94 }}
+              className={cn(
+                "relative grid size-[72px] place-items-center rounded-full text-background shadow-[0_16px_32px_-14px_rgb(20_23_27/0.6)] ring-1 ring-foreground/10 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                action === "stop" ? "bg-muted-foreground" : "bg-foreground",
+                "disabled:opacity-40"
+              )}
+            >
+              {listening && (
+                <motion.span
+                  aria-hidden
+                  className="absolute inset-0 rounded-full bg-foreground"
+                  animate={{ scale: [1, 1.45], opacity: [0.35, 0] }}
+                  transition={{
+                    duration: 1.4,
+                    repeat: Infinity,
+                    ease: "easeOut",
+                  }}
+                />
+              )}
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={action}
+                  initial={{ opacity: 0, scale: 0.4, filter: "blur(4px)" }}
+                  animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, scale: 0.4, filter: "blur(4px)" }}
+                  transition={{ type: "spring", stiffness: 420, damping: 28 }}
+                  className="relative grid place-items-center"
+                >
+                  {action === "start" ? (
+                    <Mic className="size-7" strokeWidth={2} />
+                  ) : action === "send" ? (
+                    <ArrowUp className="size-7" strokeWidth={2.4} />
+                  ) : transcribing ? (
+                    <Loader className="size-6 animate-spin" strokeWidth={2} />
+                  ) : (
+                    <Square className="size-5 fill-current" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
+          </div>
+          <p
+            aria-live="polite"
+            className="min-h-4 text-[11px]/4 font-semibold tracking-[0.12em] text-muted-foreground uppercase"
           >
-            {listening && (
-              <motion.span
-                aria-hidden
-                className="absolute inset-0 rounded-full bg-foreground"
-                animate={{ scale: [1, 1.45], opacity: [0.35, 0] }}
-                transition={{
-                  duration: 1.4,
-                  repeat: Infinity,
-                  ease: "easeOut",
-                }}
-              />
-            )}
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={action}
-                initial={{ opacity: 0, scale: 0.4, filter: "blur(4px)" }}
-                animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-                exit={{ opacity: 0, scale: 0.4, filter: "blur(4px)" }}
-                transition={{ type: "spring", stiffness: 420, damping: 28 }}
-                className="relative grid place-items-center"
-              >
-                {action === "start" ? (
-                  <Mic className="size-7" strokeWidth={2} />
-                ) : action === "send" ? (
-                  <ArrowUp className="size-7" strokeWidth={2.4} />
-                ) : transcribing ? (
-                  <Loader className="size-6 animate-spin" strokeWidth={2} />
-                ) : (
-                  <Square className="size-5 fill-current" />
-                )}
-              </motion.span>
-            </AnimatePresence>
-          </motion.button>
-        </div>
-        <p
-          aria-live="polite"
-          className="min-h-4 text-[11px]/4 font-semibold tracking-[0.12em] text-muted-foreground uppercase"
-        >
-          {!talk
-            ? "Tap to talk"
-            : phase === "listening"
-              ? "Listening"
-              : phase === "thinking"
-                ? "Thinking"
-                : phase === "speaking"
-                  ? "Speaking"
-                  : ""}
-        </p>
-        {dictationError && (
-          <p className="text-[12px]/4 text-destructive" role="alert">
-            {dictationError}
+            {!talk
+              ? "Tap to talk"
+              : phase === "listening"
+                ? "Listening"
+                : phase === "thinking"
+                  ? "Thinking"
+                  : phase === "speaking"
+                    ? "Speaking"
+                    : ""}
           </p>
-        )}
+          {dictationError && (
+            <p className="text-[12px]/4 text-destructive" role="alert">
+              {dictationError}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )
