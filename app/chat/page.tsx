@@ -696,6 +696,24 @@ export default function Chat03() {
 
         <Conversation
           altModel={modelLabel(altModel)}
+          composer={
+            <AIComposer
+              models={models.map((m) => ({
+                id: m.id,
+                name: m.label,
+                note: m.description,
+              }))}
+              model={model}
+              onModelChange={setModel}
+              value={draft}
+              onValueChange={setDraft}
+              search={webSearch}
+              onSearchChange={setWebSearch}
+              onSubmit={() => send()}
+              streaming={streaming}
+              onStop={stop}
+            />
+          }
           onAction={onAction}
           onActionResolved={onActionResolved}
           onEdit={edit}
@@ -704,23 +722,6 @@ export default function Chat03() {
           onSuggest={(text) => send(text, "send")}
           recent={threads.filter((t) => !t.pinned && !t.archived).slice(0, 3)}
           thread={thread}
-        />
-
-        <AIComposer
-          models={models.map((m) => ({
-            id: m.id,
-            name: m.label,
-            note: m.description,
-          }))}
-          model={model}
-          onModelChange={setModel}
-          value={draft}
-          onValueChange={setDraft}
-          search={webSearch}
-          onSearchChange={setWebSearch}
-          onSubmit={() => send()}
-          streaming={streaming}
-          onStop={stop}
         />
       </div>
 

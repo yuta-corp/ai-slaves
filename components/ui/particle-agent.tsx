@@ -1655,7 +1655,9 @@ function createFigure(
     destroy() {
       stop()
       watcher.disconnect()
-      gl.getExtension("WEBGL_lose_context")?.loseContext()
+      // Never lose the context here: React StrictMode remounts the effect on
+      // the same canvas in development, and a lost context cannot be reused
+      // by the next figure (the canvas would stay blank).
     },
   }
 }
@@ -1867,9 +1869,7 @@ export function ParticleAgent({
     // canvas is positioned against.
     <div
       suppressHydrationWarning
-      className={`overflow-hidden ${
-        dark ? "bg-black" : "bg-transparent"
-      } ${className ?? "relative h-[560px] w-full"}`}
+      className={`overflow-hidden bg-transparent ${className ?? "relative h-[560px] w-full"}`}
       onPointerMove={(event) => {
         if (event.pointerType === "touch") return
         pointer.current = { x: event.clientX, y: event.clientY, on: resting }

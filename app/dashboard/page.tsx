@@ -14,6 +14,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { PageContainer, PageHeader } from "@/components/layout/page"
 import { Bot, MessageSquare, Users } from "lucide-react"
 
@@ -180,11 +187,19 @@ export default async function DashboardPage() {
                 <CardTitle>Recent</CardTitle>
                 <CardDescription>Your latest conversations</CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-col">
+              <CardContent className="flex flex-1 flex-col">
                 {recent.length === 0 ? (
-                  <p className="text-[13px]/5 text-muted-foreground">
-                    No conversation yet. Ask the agents something.
-                  </p>
+                  <Empty className="py-4">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <MessageSquare />
+                      </EmptyMedia>
+                      <EmptyTitle>No conversation yet</EmptyTitle>
+                      <EmptyDescription>
+                        Ask the agents something to start a thread.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
                 ) : (
                   recent.map((conversation) => (
                     <Link
