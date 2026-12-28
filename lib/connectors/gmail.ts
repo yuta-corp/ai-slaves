@@ -244,8 +244,7 @@ export const gmailActions: ActionDefinition[] = [
 export const gmailConnector: ConnectorDefinition = {
   id: "gmail",
   name: "Gmail",
-  description:
-    "Recherche et lecture des emails, tri par libellés, brouillons et envoi.",
+  description: "Search and read emails, triage by label, drafts and sending.",
   auth: {
     kind: "oauth",
     provider: "google",

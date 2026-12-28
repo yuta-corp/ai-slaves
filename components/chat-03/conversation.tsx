@@ -162,6 +162,8 @@ type Props = {
   onAction?: (event: ActionEvent) => void
   /** The user confirmed, modified or cancelled an action. */
   onActionResolved?: (result: ActionResolution) => void
+  /** The message composer: centred in the welcome surface, docked under a thread. */
+  composer?: React.ReactNode
 }
 
 export function Conversation({
@@ -174,13 +176,14 @@ export function Conversation({
   onSuggest,
   onAction,
   onActionResolved,
+  composer,
 }: Props) {
   if (!thread) {
     return (
-      <div className="flex min-h-0 grow items-center justify-center overflow-y-auto px-5 py-10">
+      <div className="flex min-h-0 grow flex-col overflow-y-auto px-4 sm:px-6">
         <MotionPresence>
           <MotionSurface
-            className="flex w-full max-w-xl flex-col items-center gap-8 text-center"
+            className="mx-auto my-auto flex w-full max-w-[720px] flex-col items-center gap-7 py-10 text-center"
             key="welcome"
             preset="fade"
           >
@@ -193,6 +196,8 @@ export function Conversation({
                 can search the web and act in your tools when you confirm.
               </p>
             </div>
+
+            {composer && <div className="w-full">{composer}</div>}
 
             <div className="flex flex-wrap justify-center gap-2">
               {suggestions.map((prompt) => (
@@ -215,7 +220,7 @@ export function Conversation({
             </div>
 
             {recent.length > 0 && (
-              <div className="flex w-full flex-col gap-1.5 pt-1 text-left">
+              <div className="flex w-full max-w-xl flex-col gap-1.5 text-left">
                 <p className="px-2 text-[10.5px] font-semibold tracking-[0.09em] text-chat-soft-ink/75 uppercase">
                   Continue a thread
                 </p>
@@ -269,138 +274,151 @@ export function Conversation({
   )
 
   return (
-    <MessageScrollerProvider autoScroll>
-      <MessageScroller className="grow">
-        <MessageScrollerViewport className="bg-chat-canvas">
-          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-8 pb-6 sm:px-6">
-            {thread.turns.map((turn, i) => {
-              const day = turn.day ?? thread.group
-              const prev = thread.turns[i - 1]
-              const divider = !prev || (prev.day ?? thread.group) !== day
-              return (
-                <Fragment key={turn.id}>
-                  {divider && (
-                    <div className="flex items-center gap-3 py-1">
-                      <div className="h-px grow bg-chat-line/70" />
-                      <span className="text-[10.5px] font-semibold tracking-[0.08em] text-chat-soft-ink/70 uppercase">
-                        {
+    <div className="flex min-h-0 grow flex-col">
+      <MessageScrollerProvider autoScroll>
+        <MessageScroller className="min-h-0 w-full flex-1">
+          <MessageScrollerViewport className="bg-chat-canvas">
+            <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-8 pb-6 sm:px-6">
+              {thread.turns.map((turn, i) => {
+                const day = turn.day ?? thread.group
+                const prev = thread.turns[i - 1]
+                const divider = !prev || (prev.day ?? thread.group) !== day
+                return (
+                  <Fragment key={turn.id}>
+                    {divider && (
+                      <div className="flex items-center gap-3 py-1">
+                        <div className="h-px grow bg-chat-line/70" />
+                        <span className="text-[10.5px] font-semibold tracking-[0.08em] text-chat-soft-ink/70 uppercase">
                           {
-                            today: "Today",
-                            yesterday: "Yesterday",
-                            week: "This week",
-                          }[day]
-                        }
-                      </span>
-                      <div className="h-px grow bg-chat-line/70" />
-                    </div>
-                  )}
-                  {turn.role === "user" ? (
-                    <MessageScrollerItem
-                      className={cn("group/turn", enter)}
-                      key={turn.id}
-                      messageId={turn.id}
-                    >
-                      <AgentChatMessage
-                        actions={
-                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100">
-                            {action("Edit", <IconPencil stroke={1.8} />, () =>
-                              onEdit(turn)
-                            )}
-                            {action("Copy", <IconCopy stroke={1.8} />, () =>
-                              navigator.clipboard.writeText(turn.text)
-                            )}
-                          </div>
-                        }
-                        from="user"
+                            {
+                              today: "Today",
+                              yesterday: "Yesterday",
+                              week: "This week",
+                            }[day]
+                          }
+                        </span>
+                        <div className="h-px grow bg-chat-line/70" />
+                      </div>
+                    )}
+                    {turn.role === "user" ? (
+                      <MessageScrollerItem
+                        className={cn("group/turn", enter)}
+                        key={turn.id}
+                        messageId={turn.id}
                       >
-                        <p className="whitespace-pre-wrap">{turn.text}</p>
-                      </AgentChatMessage>
-                    </MessageScrollerItem>
-                  ) : (
-                    <MessageScrollerItem
-                      className={cn("group/turn", turn.streaming && enter)}
-                      key={turn.id}
-                      messageId={turn.id}
-                    >
-                      <AgentChatMessage
-                        actions={
-                          !turn.streaming && !turn.error ? (
-                            <div className="flex items-center gap-0.5">
-                              <SpeakButton text={turn.text} />
+                        <AgentChatMessage
+                          actions={
+                            <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/turn:opacity-100 group-hover/turn:opacity-100">
+                              {action("Edit", <IconPencil stroke={1.8} />, () =>
+                                onEdit(turn)
+                              )}
                               {action("Copy", <IconCopy stroke={1.8} />, () =>
                                 navigator.clipboard.writeText(turn.text)
                               )}
-                              {action(
-                                "Regenerate",
-                                <IconRefresh stroke={1.8} />,
-                                () => onRetry(turn.id)
-                              )}
                             </div>
-                          ) : undefined
-                        }
-                        author="AI Slaves"
-                        className={cn(turn.streaming && "pb-1")}
-                        meta={turn.streaming ? "writing…" : undefined}
+                          }
+                          from="user"
+                        >
+                          <p className="whitespace-pre-wrap">{turn.text}</p>
+                        </AgentChatMessage>
+                      </MessageScrollerItem>
+                    ) : (
+                      <MessageScrollerItem
+                        className={cn("group/turn", turn.streaming && enter)}
+                        key={turn.id}
+                        messageId={turn.id}
                       >
-                        {turn.error ? (
-                          <ErrorNotice
-                            altModel={altModel}
-                            onRetry={() => onRetry(turn.id)}
-                            onRetryAlt={() => onRetry(turn.id, altModel)}
-                          />
-                        ) : (
-                          <>
-                            {(turn.streaming || turn.reasoning) && (
-                              <Reasoning turn={turn} />
-                            )}
-                            {turn.text && (
-                              <OpenUIMessage
-                                isStreaming={turn.streaming}
-                                onAction={onAction}
-                                text={turn.text}
-                              />
-                            )}
-                            {turn.steps && turn.steps.length > 0 && (
-                              <div className="mt-3">
-                                <AgentSteps steps={turn.steps} />
+                        <AgentChatMessage
+                          actions={
+                            !turn.streaming && !turn.error ? (
+                              <div className="flex items-center gap-0.5">
+                                <SpeakButton text={turn.text} />
+                                {action("Copy", <IconCopy stroke={1.8} />, () =>
+                                  navigator.clipboard.writeText(turn.text)
+                                )}
+                                {action(
+                                  "Regenerate",
+                                  <IconRefresh stroke={1.8} />,
+                                  () => onRetry(turn.id)
+                                )}
                               </div>
-                            )}
-                            {turn.sources && turn.sources.length > 0 && (
-                              <div className="mt-3">
-                                <WebSources sources={turn.sources} />
-                              </div>
-                            )}
-                            {turn.pending && onActionResolved && (
-                              <div className="mt-4">
-                                <ConfirmationCard
-                                  actionId={turn.pending.id}
-                                  onResolved={onActionResolved}
-                                  summary={turn.pending.summary}
+                            ) : undefined
+                          }
+                          author="AI Slaves"
+                          className={cn(turn.streaming && "pb-1")}
+                          meta={turn.streaming ? "writing…" : undefined}
+                        >
+                          {turn.error ? (
+                            <ErrorNotice
+                              altModel={altModel}
+                              onRetry={() => onRetry(turn.id)}
+                              onRetryAlt={() => onRetry(turn.id, altModel)}
+                            />
+                          ) : (
+                            <>
+                              {(turn.streaming || turn.reasoning) && (
+                                <Reasoning turn={turn} />
+                              )}
+                              {turn.text && (
+                                <OpenUIMessage
+                                  isStreaming={turn.streaming}
+                                  onAction={onAction}
+                                  text={turn.text}
                                 />
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </AgentChatMessage>
-                    </MessageScrollerItem>
-                  )}
-                </Fragment>
-              )
-            })}
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        <MessageScrollerButton
-          className={cn(
-            easeOut,
-            "bottom-3 h-8 gap-1.5 rounded-full border-chat-line bg-chat-paper px-3.5 text-[12.5px] font-medium text-chat-ink shadow-[var(--chat-shadow)] transition-[translate,scale,opacity,background-color] hover:bg-chat-beige"
-          )}
-          size="sm"
-          variant="outline"
-        >
-          Jump to latest
-        </MessageScrollerButton>
-      </MessageScroller>
-    </MessageScrollerProvider>
+                              )}
+                              {turn.steps && turn.steps.length > 0 && (
+                                <div className="mt-3">
+                                  <AgentSteps steps={turn.steps} />
+                                </div>
+                              )}
+                              {turn.sources && turn.sources.length > 0 && (
+                                <div className="mt-3">
+                                  <WebSources sources={turn.sources} />
+                                </div>
+                              )}
+                              {turn.pending && onActionResolved && (
+                                <div className="mt-4">
+                                  <ConfirmationCard
+                                    actionId={turn.pending.id}
+                                    onResolved={onActionResolved}
+                                    summary={turn.pending.summary}
+                                  />
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </AgentChatMessage>
+                      </MessageScrollerItem>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton
+            className={cn(
+              easeOut,
+              "bottom-3 h-8 gap-1.5 rounded-full border-chat-line bg-chat-paper px-3.5 text-[12.5px] font-medium text-chat-ink shadow-[var(--chat-shadow)] transition-[translate,scale,opacity,background-color] hover:bg-chat-beige"
+            )}
+            size="sm"
+            variant="outline"
+          >
+            Jump to latest
+          </MessageScrollerButton>
+        </MessageScroller>
+      </MessageScrollerProvider>
+      {composer && (
+        <div className="relative shrink-0 px-4 pb-5 sm:px-6 sm:pb-6">
+          {/* The warm canvas dissolves under the floating pill so a long
+              answer never collides with it while it scrolls. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 -top-6 bottom-0 bg-gradient-to-t from-chat-canvas via-chat-canvas/90 to-transparent"
+          />
+          <div className="relative">{composer}</div>
+        </div>
+      )}
+    </div>
   )
 }
 

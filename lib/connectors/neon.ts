@@ -64,7 +64,7 @@ export const neonConnector: ConnectorDefinition = {
   id: "neon",
   name: "Neon",
   description:
-    "Projets, branches et requêtes SELECT en lecture seule. Toute écriture SQL est destructrice et bloquée par défaut.",
+    "Projects, branches and read-only SELECT queries. Any SQL write is destructive and blocked by default.",
   auth: { kind: "api_key", env: ["NEON_API_KEY", "NEON_DATABASE_URL"] },
   status: "planned",
   actions: neonActions,

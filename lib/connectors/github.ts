@@ -71,7 +71,8 @@ export const githubActions: ActionDefinition[] = [
 export const githubConnector: ConnectorDefinition = {
   id: "github",
   name: "GitHub",
-  description: "Issues, fichiers et pull requests des dépôts de l'entreprise.",
+  description:
+    "Issues, files and pull requests from the company's repositories.",
   auth: { kind: "api_key", env: ["GITHUB_TOKEN"] },
   status: "planned",
   actions: githubActions,
