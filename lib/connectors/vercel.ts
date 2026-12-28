@@ -52,7 +52,7 @@ export const vercelActions: ActionDefinition[] = [
 export const vercelConnector: ConnectorDefinition = {
   id: "vercel",
   name: "Vercel",
-  description: "Projets, déploiements et journaux de déploiement.",
+  description: "Projects, deployments and deployment logs.",
   auth: { kind: "api_key", env: ["VERCEL_TOKEN"] },
   status: "planned",
   actions: vercelActions,

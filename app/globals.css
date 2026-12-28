@@ -192,6 +192,12 @@
     --chat-danger: #b2433b;
     --chat-brand: #845c73;
     --chat-shadow: 0 18px 40px -24px rgb(17 17 17 / 0.28);
+    /* The floating composer: a hairline ring that defines the paper pill on
+       the warm canvas, plus an offset shadow that lifts it without a halo. */
+    --chat-pill-shadow: 0 0 0 1px rgb(20 23 27 / 0.06),
+        0 1px 2px rgb(20 23 27 / 0.04), 0 18px 38px -20px rgb(20 23 27 / 0.22);
+    --chat-pill-shadow-open: 0 0 0 1px rgb(20 23 27 / 0.09),
+        0 1px 2px rgb(20 23 27 / 0.05), 0 26px 56px -26px rgb(20 23 27 / 0.3);
 }
 
 .dark {
@@ -212,6 +218,10 @@
     --chat-danger: #e3786f;
     --chat-brand: #f0a4cc;
     --chat-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.6);
+    --chat-pill-shadow: 0 0 0 1px rgb(255 255 255 / 0.08),
+        0 2px 4px rgb(0 0 0 / 0.3), 0 18px 38px -20px rgb(0 0 0 / 0.65);
+    --chat-pill-shadow-open: 0 0 0 1px rgb(255 255 255 / 0.12),
+        0 2px 4px rgb(0 0 0 / 0.35), 0 26px 56px -26px rgb(0 0 0 / 0.75);
 }
 
 .agent-chat {

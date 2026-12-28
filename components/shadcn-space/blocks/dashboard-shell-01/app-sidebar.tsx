@@ -66,6 +66,12 @@ const AppSidebar = ({
       className={cn("bg-background", className)}
       style={{ "--sidebar-width": "260px" } as CSSProperties}
     >
+      <a
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3.5 focus:py-2 focus:text-[13px] focus:font-medium focus:text-primary-foreground focus:outline-none"
+        href="#main-content"
+      >
+        Skip to content
+      </a>
       <Sidebar className="border-r border-sidebar-border bg-sidebar">
         <div className="flex h-full min-h-0 flex-col bg-sidebar">
           <SidebarHeader className="px-5 pt-5 pb-4">
@@ -102,7 +108,13 @@ const AppSidebar = ({
             <SiteHeader />
           </header>
         )}
-        <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+        <main
+          className="flex min-h-0 flex-1 flex-col outline-none"
+          id="main-content"
+          tabIndex={-1}
+        >
+          {children}
+        </main>
       </div>
     </SidebarProvider>
   )
